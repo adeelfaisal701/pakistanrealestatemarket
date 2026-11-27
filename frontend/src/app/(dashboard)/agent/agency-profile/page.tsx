@@ -370,7 +370,7 @@ export default function AgencyProfileEditPage() {
               <h2 className="text-lg font-bold text-white max-md:text-[#071B2B]">Published listings</h2>
               <p className="mt-1 text-xs text-slate-400 max-md:text-[#64748B]">Public active listings from the agency’s associated agents.</p>
             </div>
-            <Link href="/agent/listings" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-emerald-500 max-md:border-[#E2E8F0] max-md:text-[#0B2538]"><Pencil className="h-3.5 w-3.5" /> Manage my listings</Link>
+            <Link href="/agent/ads" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-emerald-500 max-md:border-[#E2E8F0] max-md:text-[#0B2538]"><Pencil className="h-3.5 w-3.5" /> Manage my listings</Link>
           </div>
           {listingsLoading ? (
             <p role="status" className="mt-4 flex items-center gap-2 text-sm text-slate-400"><LoaderCircle className="h-4 w-4 animate-spin" /> Loading published listings…</p>

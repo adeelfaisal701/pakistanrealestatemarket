@@ -39,6 +39,12 @@ export class UserNotification {
 
   @Prop({ type: Date, default: Date.now })
   occurredAt: Date;
+
+  @Prop({ type: Boolean, default: () => process.env.PUSH_DELIVERY_ENABLED === '1' ? true : undefined, select: false })
+  pushPending?: boolean;
+
+  @Prop({ type: String, maxlength: 100, select: false })
+  pushJobSummary?: string;
 }
 
 export const UserNotificationSchema = SchemaFactory.createForClass(UserNotification);
@@ -47,3 +53,4 @@ UserNotificationSchema.index(
   { unique: true, name: 'unique_user_notification_event' },
 );
 UserNotificationSchema.index({ userId: 1, readAt: 1, occurredAt: -1 });
+UserNotificationSchema.index({ pushPending: 1, occurredAt: 1 }, { partialFilterExpression: { pushPending: true } });

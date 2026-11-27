@@ -24,6 +24,7 @@ function serviceHarness(options: { conversationCount?: number; role?: UserRole }
     email: 'buyer@example.test',
     role: options.role ?? UserRole.BUYER,
     accountStatus: UserAccountStatus.ACTIVE,
+    sessionVersion: 0,
     async save() { return this; },
   };
   const operations: string[] = [];
@@ -93,6 +94,7 @@ test('buyer account status updates only buyer records and records an admin audit
   );
 
   assert.equal(result.accountStatus, UserAccountStatus.SUSPENDED);
+  assert.equal(harness.buyer.sessionVersion, 1);
 });
 
 test('buyer deletion refuses administrators without cleanup writes', async () => {

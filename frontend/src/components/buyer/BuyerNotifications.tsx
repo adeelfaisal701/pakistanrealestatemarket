@@ -17,6 +17,7 @@ interface BuyerNotification {
   readAt?: string | null;
   createdAt: string;
   propertyId?: string;
+  projectSlug?: string;
   conversationId?: string;
   requirementId?: string;
   offerId?: string;
@@ -31,6 +32,9 @@ interface NotificationPage {
 function relatedHref(notification: BuyerNotification) {
   if (notification.requirementId) return `/buyer/requirements/${encodeURIComponent(notification.requirementId)}`;
   if (notification.propertyId) return `/property/${encodeURIComponent(notification.propertyId)}`;
+  if (notification.projectSlug && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(notification.projectSlug)) {
+    return `/projects/${notification.projectSlug}`;
+  }
   if (notification.conversationId) return `/buyer/inquiries?conversation=${encodeURIComponent(notification.conversationId)}`;
   return null;
 }

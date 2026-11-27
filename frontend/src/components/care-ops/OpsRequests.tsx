@@ -153,7 +153,7 @@ export function OpsRequests() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-slate-300">{item.customerName}<span className="block text-xs text-slate-500">{item.area}, {item.city}</span></td>
-                    <td className="px-4 py-3 text-slate-300">{item.technician?.name ?? <span className="text-slate-500">Unassigned</span>}</td>
+                    <td className="px-4 py-3 text-slate-300">{item.technician ? <>{item.technician.name}{item.offerStatus === "offer_pending" && <span className="block text-xs text-amber-300">Offer pending</span>}</> : <span className="text-slate-500">Unassigned</span>}</td>
                     <td className="px-4 py-3 text-xs text-slate-300">{item.scheduledVisitAt ? formatDate(item.scheduledVisitAt, true) : "—"}</td>
                     <td className="px-4 py-3">
                       <StatusBadge status={item.status} dark ops />
@@ -178,7 +178,7 @@ export function OpsRequests() {
                         {item.hasOpenComplaint && <span className="text-[11px] font-bold text-rose-300">Complaint</span>}
                       </div>
                       <p className="mt-2 text-xs text-slate-400">{item.customerName} · {item.area}</p>
-                      <p className="text-xs text-slate-500">{item.technician?.name ?? "Unassigned"}{item.scheduledVisitAt ? ` · ${formatDate(item.scheduledVisitAt, true)}` : ""}</p>
+                      <p className="text-xs text-slate-500">{item.technician ? `${item.technician.name}${item.offerStatus === "offer_pending" ? " (offer pending)" : ""}` : "Unassigned"}{item.scheduledVisitAt ? ` · ${formatDate(item.scheduledVisitAt, true)}` : ""}</p>
                     </div>
                   </div>
                 </Link>

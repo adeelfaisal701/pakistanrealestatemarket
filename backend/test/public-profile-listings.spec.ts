@@ -56,6 +56,18 @@ test('public agent listing filters retain published visibility restrictions', as
   assert.equal(String(filters[0].agentId), '0123456789abcdef01234567');
 });
 
+test('ordinary public marketplace queries exclude unpublished, hidden, removed, and archived listings', async () => {
+  const { service, filters } = createService({ findPublicAgentIdsForAgency: async () => [] });
+
+  await service.findAll({} as QueryPropertyDto);
+
+  const publicFilter = filters[0];
+  assert.equal(publicFilter.status, PropertyStatus.PUBLISHED);
+  assert.deepEqual(publicFilter.adminHidden, { $ne: true });
+  assert.deepEqual(publicFilter.adminRemoved, { $ne: true });
+  assert.deepEqual(publicFilter.agentArchived, { $ne: true });
+});
+
 test('public agency listings resolve actual complete agent ids', async () => {
   let queriedAgency = '';
   const { service, filters } = createService({

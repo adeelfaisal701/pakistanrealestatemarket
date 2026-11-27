@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Property, PropertySchema } from './schemas/property.schema';
 import {
@@ -30,6 +31,7 @@ import { SavedSearch, SavedSearchSchema } from '../buyer/schemas/saved-search.sc
 
 @Module({
   imports: [
+    NotificationsModule,
     UsersModule,
     MongooseModule.forFeature([
       { name: Property.name, schema: PropertySchema },

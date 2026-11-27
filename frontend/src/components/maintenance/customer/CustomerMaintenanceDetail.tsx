@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   CalendarClock,
   CheckCircle2,
@@ -489,14 +490,19 @@ function TechnicianCard({ request, className }: { request: CustomerMaintenanceRe
       {request.technician ? (
         <div className="space-y-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-[#1660d0] to-[#0b2c5f] text-base font-black text-white">
-              {request.technician.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}
-            </span>
+            {request.technician.avatarUrl ? (
+              <img src={request.technician.avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
+            ) : (
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-[#1660d0] to-[#0b2c5f] text-base font-black text-white">
+                {request.technician.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}
+              </span>
+            )}
             <div>
               <p className="text-base font-extrabold text-[#0f2747]">{request.technician.name}</p>
-              <p className="flex items-center gap-1 text-xs font-semibold text-emerald-700"><ShieldCheck className="h-3.5 w-3.5" /> Verified Ghar Safar technician</p>
+              {request.technician.verified && <p className="flex items-center gap-1 text-xs font-semibold text-emerald-700"><ShieldCheck className="h-3.5 w-3.5" /> Verified Ghar Safar technician</p>}
             </div>
           </div>
+          <p className="text-sm text-[#475569]">{request.technician.services.join(" · ")}</p>
           {request.scheduledVisitAt && (
             <p className="flex items-center gap-2 rounded-2xl bg-[#f5f8fd] p-3 text-sm font-semibold text-[#1e293b]">
               <CalendarClock className="h-4 w-4 text-[#1660d0]" /> {formatDate(request.scheduledVisitAt, true)}
@@ -507,6 +513,7 @@ function TechnicianCard({ request, className }: { request: CustomerMaintenanceRe
               <Phone className="h-4 w-4" /> Call {request.technician.phone}
             </a>
           )}
+          <Link href={`/care/requests/${request.id}/technician`} className={cn(pc.primaryBtn, "w-full")}>View technician profile</Link>
         </div>
       ) : (
         <div className="flex items-start gap-3 rounded-2xl bg-[#f5f8fd] p-3">

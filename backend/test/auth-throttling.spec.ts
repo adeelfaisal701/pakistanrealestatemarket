@@ -17,12 +17,12 @@ import {
   AuthRateLimitService,
 } from '../src/modules/auth/auth-rate-limit.service';
 
-function attempt(
+async function attempt(
   rateLimits: AuthRateLimitService,
   action: AuthRateLimitAction,
   email: unknown,
   ip = '192.0.2.10',
-): void {
+): Promise<void> {
   const reflector = {
     get: () => action,
   } as unknown as Reflector;
@@ -33,96 +33,96 @@ function attempt(
     }),
   } as unknown as ExecutionContext;
 
-  new AuthRateLimitGuard(reflector, rateLimits).canActivate(context);
+  await new AuthRateLimitGuard(reflector, rateLimits).canActivate(context);
 }
 
-function assertThrottled(callback: () => void): void {
-  assert.throws(callback, (error: unknown) => {
+async function assertThrottled(callback: () => Promise<void>): Promise<void> {
+  await assert.rejects(callback, (error: unknown) => {
     if (!(error instanceof HttpException)) return false;
     assert.equal(error.getStatus(), HttpStatus.TOO_MANY_REQUESTS);
     assert.equal(
       error.message,
-      'Too many authentication attempts. Try again later.',
+      'Too many requests. Try again later.',
     );
     return true;
   });
 }
 
-test('buyer and agent login attempts share normalized account protection', () => {
+test('buyer and agent login attempts share normalized account protection', async () => {
   for (const email of ['buyer@example.test', 'agent@example.test']) {
     const rateLimits = new AuthRateLimitService();
     for (let attemptIndex = 0; attemptIndex < AUTH_RATE_LIMITS.login.perAccount; attemptIndex += 1) {
-      attempt(
+      await attempt(
         rateLimits,
         'login',
         attemptIndex % 2 === 0 ? email : ` ${email.toUpperCase()} `,
       );
     }
 
-    assertThrottled(() => attempt(rateLimits, 'login', email.toUpperCase()));
+    await assertThrottled(() => attempt(rateLimits, 'login', email.toUpperCase()));
   }
 });
 
-test('login IP limit spans different account identifiers', () => {
+test('login IP limit spans different account identifiers', async () => {
   const rateLimits = new AuthRateLimitService();
   for (let index = 0; index < AUTH_RATE_LIMITS.login.perIp; index += 1) {
-    attempt(rateLimits, 'login', `user-${index}@example.test`);
+    await attempt(rateLimits, 'login', `user-${index}@example.test`);
   }
 
-  assertThrottled(() =>
+  await assertThrottled(() =>
     attempt(rateLimits, 'login', 'another@example.test'),
   );
 });
 
-test('registration is limited per account and per IP', () => {
+test('registration is limited per account and per IP', async () => {
   const accountLimits = new AuthRateLimitService();
   for (
     let index = 0;
     index < AUTH_RATE_LIMITS.registration.perAccount;
     index += 1
   ) {
-    attempt(
+    await attempt(
       accountLimits,
       'registration',
       index % 2 === 0 ? 'new@example.test' : ' NEW@example.test ',
     );
   }
-  assertThrottled(() =>
+  await assertThrottled(() =>
     attempt(accountLimits, 'registration', 'new@example.test'),
   );
 
   const ipLimits = new AuthRateLimitService();
   for (let index = 0; index < AUTH_RATE_LIMITS.registration.perIp; index += 1) {
-    attempt(ipLimits, 'registration', `new-${index}@example.test`);
+    await attempt(ipLimits, 'registration', `new-${index}@example.test`);
   }
-  assertThrottled(() =>
+  await assertThrottled(() =>
     attempt(ipLimits, 'registration', 'new-extra@example.test'),
   );
 });
 
-test('admin login has stricter per-account and per-IP limits', () => {
+test('admin login has stricter per-account and per-IP limits', async () => {
   const accountLimits = new AuthRateLimitService();
   for (
     let index = 0;
     index < AUTH_RATE_LIMITS['admin-login'].perAccount;
     index += 1
   ) {
-    attempt(accountLimits, 'admin-login', 'admin@example.test');
+    await attempt(accountLimits, 'admin-login', 'admin@example.test');
   }
-  assertThrottled(() =>
+  await assertThrottled(() =>
     attempt(accountLimits, 'admin-login', 'ADMIN@example.test'),
   );
 
   const ipLimits = new AuthRateLimitService();
   for (let index = 0; index < AUTH_RATE_LIMITS['admin-login'].perIp; index += 1) {
-    attempt(ipLimits, 'admin-login', `admin-${index}@example.test`);
+    await attempt(ipLimits, 'admin-login', `admin-${index}@example.test`);
   }
-  assertThrottled(() =>
+  await assertThrottled(() =>
     attempt(ipLimits, 'admin-login', 'another-admin@example.test'),
   );
 });
 
-test('successful login clears the account bucket and windows expire', () => {
+test('successful login clears the account bucket and windows expire', async () => {
   const originalNow = Date.now;
   let now = 1_000;
   Date.now = () => now;
@@ -134,12 +134,12 @@ test('successful login clears the account bucket and windows expire', () => {
       index < AUTH_RATE_LIMITS.login.perAccount;
       index += 1
     ) {
-      attempt(rateLimits, 'login', 'buyer@example.test');
+      await attempt(rateLimits, 'login', 'buyer@example.test');
     }
-    assertThrottled(() => attempt(rateLimits, 'login', 'buyer@example.test'));
+    await assertThrottled(() => attempt(rateLimits, 'login', 'buyer@example.test'));
 
-    rateLimits.clearAccount('login', ' BUYER@example.test ');
-    attempt(rateLimits, 'login', 'buyer@example.test');
+    await rateLimits.clearAccount('login', ' BUYER@example.test ');
+    await attempt(rateLimits, 'login', 'buyer@example.test');
 
     const adminLimits = new AuthRateLimitService();
     for (
@@ -147,14 +147,14 @@ test('successful login clears the account bucket and windows expire', () => {
       index < AUTH_RATE_LIMITS['admin-login'].perAccount;
       index += 1
     ) {
-      attempt(adminLimits, 'admin-login', 'admin@example.test');
+      await attempt(adminLimits, 'admin-login', 'admin@example.test');
     }
-    assertThrottled(() =>
+    await assertThrottled(() =>
       attempt(adminLimits, 'admin-login', 'admin@example.test'),
     );
 
     now += AUTH_RATE_LIMITS['admin-login'].windowMs + 1;
-    attempt(adminLimits, 'admin-login', 'admin@example.test');
+    await attempt(adminLimits, 'admin-login', 'admin@example.test');
   } finally {
     Date.now = originalNow;
   }

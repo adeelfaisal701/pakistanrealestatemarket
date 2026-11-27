@@ -166,7 +166,7 @@ export function TechnicianJobDetail({ id }: { id: string }) {
   const checklistDone = checklist.every((item) => item.done);
 
   const primary = actions.canAccept
-    ? { label: "Accept job", onClick: () => open("accept"), tone: pc.successBtn }
+    ? { label: "Accept job offer", onClick: () => open("accept"), tone: pc.successBtn }
     : actions.canMarkOnTheWay
       ? { label: "I'm on the way", onClick: () => open("on_the_way"), tone: pc.primaryBtn }
       : job.status === "on_the_way"
@@ -218,6 +218,11 @@ export function TechnicianJobDetail({ id }: { id: string }) {
 
       {notice && <SuccessBanner message={notice} />}
       {actionError && !dialog && <ErrorBanner message={actionError} />}
+      {actions.canAccept && (
+        <p className="rounded-2xl border border-[#cfe0fb] bg-[#eaf2fe] p-3 text-sm font-semibold text-[#114fb0]">
+          Ghar Safar has offered you this job. Review the visit details, then accept or reject the offer.
+        </p>
+      )}
       {statusMessage && <p className="rounded-2xl border border-[#cfe0fb] bg-[#eaf2fe] p-3 text-sm font-semibold text-[#114fb0]">{statusMessage}</p>}
       {job.status === "on_the_way" && !actions.canStartWork && (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">The quotation is awaiting customer approval. Wait for approval before starting chargeable work.</p>
@@ -225,8 +230,8 @@ export function TechnicianJobDetail({ id }: { id: string }) {
 
       {actions.canAccept && (
         <div className="hidden gap-2 sm:flex">
-          <button type="button" onClick={() => open("reject")} className={pc.dangerBtn}>Reject job</button>
-          <button type="button" onClick={() => open("accept")} className={pc.successBtn}>Accept job</button>
+          <button type="button" onClick={() => open("reject")} className={pc.dangerBtn}>Reject offer</button>
+          <button type="button" onClick={() => open("accept")} className={pc.successBtn}>Accept job offer</button>
         </div>
       )}
       {primary && !actions.canAccept && (
@@ -352,10 +357,10 @@ export function TechnicianJobDetail({ id }: { id: string }) {
       )}
 
       {dialog === "accept" && (
-        <ConfirmDialog title="Accept this job?" description={`You are confirming the visit on ${formatDate(job.scheduledVisitAt, true)}. The customer's address and phone will then be shared with you.`} confirmLabel="Accept job" busy={busy} error={actionError} onClose={() => setDialog(null)} onConfirm={() => void run(() => apiClient.post(`${endpoint}/accept`), "Job accepted.")} />
+        <ConfirmDialog title="Accept this job offer?" description={`You are confirming the visit on ${formatDate(job.scheduledVisitAt, true)}. The customer's address and phone will then be shared with you.`} confirmLabel="Accept offer" busy={busy} error={actionError} onClose={() => setDialog(null)} onConfirm={() => void run(() => apiClient.post(`${endpoint}/accept`), "Job offer accepted.")} />
       )}
       {dialog === "reject" && (
-        <ConfirmDialog title="Reject this job?" description="Ghar Safar operations will reassign it. Please tell us why." confirmLabel="Reject job" tone="danger" reasonLabel="Reason" reasonRequired reasonMinLength={5} busy={busy} error={actionError} onClose={() => setDialog(null)} onConfirm={(reason) => void run(() => apiClient.post(`${endpoint}/reject`, { reason }), "Job rejected.")} />
+        <ConfirmDialog title="Reject this job offer?" description="Ghar Safar operations will offer it to another technician. Please tell us why." confirmLabel="Reject offer" tone="danger" reasonLabel="Reason" reasonRequired reasonMinLength={5} busy={busy} error={actionError} onClose={() => setDialog(null)} onConfirm={(reason) => void run(() => apiClient.post(`${endpoint}/reject`, { reason }), "Job offer rejected.")} />
       )}
       {(dialog === "on_the_way" || dialog === "in_progress") && (
         <ConfirmDialog title={dialog === "on_the_way" ? "Mark as on the way?" : "Start work?"} description={dialog === "on_the_way" ? "The customer will be notified that you are on the way." : "The customer will be notified that work has started."} confirmLabel="Confirm" reasonLabel="Note (optional)" busy={busy} error={actionError} onClose={() => setDialog(null)} onConfirm={(statusNote) => void run(() => apiClient.post(`${endpoint}/status`, { status: dialog, note: statusNote || undefined }), "Status updated.")} />

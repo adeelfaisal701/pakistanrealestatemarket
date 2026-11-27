@@ -70,7 +70,7 @@ export function AdminMaintenanceRequestDetail({ id }: { id: string }) {
   const [adminNote, setAdminNote] = useState("");
   const [complaintEdits, setComplaintEdits] = useState<Record<string, { status: string; resolutionNote: string }>>({});
 
-  const endpoint = `/care-ops/requests/${encodeURIComponent(id)}`;
+  const endpoint = `/admin/maintenance/requests/${encodeURIComponent(id)}`;
 
   const hydrate = useCallback((data: AdminMaintenanceRequest) => {
     setRequest(data);
@@ -173,6 +173,7 @@ export function AdminMaintenanceRequestDetail({ id }: { id: string }) {
   if (!request) return null;
 
   const replacing = Boolean(request.technician);
+  const offerPending = request.offerStatus === "offer_pending";
   const quotationApproved = request.quotation?.status === "approved";
   const paid = request.payments.reduce((sum, item) => sum + item.amount, 0);
 
@@ -241,6 +242,9 @@ export function AdminMaintenanceRequestDetail({ id }: { id: string }) {
 
       {notice && <SuccessBanner message={notice} dark />}
       {actionError && !pending && <ErrorBanner message={actionError} dark />}
+      {offerPending && request.technician && (
+        <SuccessBanner message={`Job offer sent to ${request.technician.name}. Awaiting technician response.`} dark />
+      )}
 
       <nav aria-label="Jump to section" className="sticky top-16 z-20 -mx-4 overflow-x-auto border-y border-slate-800 bg-[#08111f]/95 px-4 py-2 backdrop-blur [scrollbar-width:none] sm:-mx-6 sm:px-6 xl:hidden">
         <ul className="flex gap-2">
@@ -271,8 +275,14 @@ export function AdminMaintenanceRequestDetail({ id }: { id: string }) {
             <ImageGallery images={request.images} emptyLabel="No photos uploaded." dark />
           </SectionCard>
 
+          {!request.canAssign && ["not_assigned", "rejected", "cancelled"].includes(request.offerStatus) && request.quotation?.status !== "approved" && request.status !== "cancelled" && request.status !== "completed" && (
+            <SectionCard title="Dispatch prerequisite" icon={<UserCog className="h-4 w-4 text-amber-300" />} dark>
+              <p className="text-sm text-slate-300">Send a quotation and wait for customer approval before offering this job to a technician.</p>
+            </SectionCard>
+          )}
+
           {request.canAssign && (
-            <SectionCard id="mr-assign" title={replacing ? "Reassign technician" : "Assign technician"} icon={<UserCog className="h-4 w-4 text-emerald-300" />} dark actions={
+            <SectionCard id="mr-assign" title={replacing ? "Send offer to another technician" : "Send job offer"} icon={<UserCog className="h-4 w-4 text-emerald-300" />} dark actions={
               <Link href="/care-ops/technicians" className="text-xs font-semibold text-emerald-300 hover:underline">Manage technicians</Link>
             }>
               {request.status === "pending" ? (
@@ -280,7 +290,7 @@ export function AdminMaintenanceRequestDetail({ id }: { id: string }) {
               ) : (
                 <form onSubmit={submitAssign} className="space-y-4">
                   <fieldset>
-                    <legend className={label}>Eligible technicians (active, available, {request.categoryLabel})</legend>
+                    <legend className={label}>Eligible technicians (active, available, {request.categoryLabel}, service area)</legend>
                     {eligibleError && <ErrorBanner message={eligibleError} onRetry={() => void loadEligible()} dark />}
                     {eligible === null && !eligibleError ? (
                       <p className="mt-2 text-sm text-slate-400" role="status">Loading technicians…</p>
@@ -320,7 +330,7 @@ export function AdminMaintenanceRequestDetail({ id }: { id: string }) {
                     </label>
                   </div>
                   <button type="submit" disabled={busy || !eligible?.length} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
-                    <UserCog className="h-4 w-4" />{replacing ? "Reassign technician" : "Assign technician"}
+                    <UserCog className="h-4 w-4" />{replacing ? "Send new job offer" : "Send job offer"}
                   </button>
                 </form>
               )}
@@ -331,7 +341,7 @@ export function AdminMaintenanceRequestDetail({ id }: { id: string }) {
             <SectionCard id="mr-history" title="Assignment history" icon={<History className="h-4 w-4 text-emerald-300" />} dark>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-left text-sm">
-                  <thead><tr className="border-b border-slate-800 text-xs uppercase text-slate-400"><th className="py-2 pr-3">Technician</th><th className="py-2 pr-3">Assigned</th><th className="py-2 pr-3">Visit</th><th className="py-2 pr-3">Outcome</th></tr></thead>
+                  <thead><tr className="border-b border-slate-800 text-xs uppercase text-slate-400"><th className="py-2 pr-3">Technician</th><th className="py-2 pr-3">Offered</th><th className="py-2 pr-3">Visit</th><th className="py-2 pr-3">Response</th></tr></thead>
                   <tbody className="divide-y divide-slate-800">
                     {[...request.assignments].reverse().map((assignment) => (
                       <tr key={assignment.id}>
@@ -339,7 +349,7 @@ export function AdminMaintenanceRequestDetail({ id }: { id: string }) {
                         <td className="py-2 pr-3 text-xs text-slate-300">{formatDate(assignment.assignedAt, true)}</td>
                         <td className="py-2 pr-3 text-xs text-slate-300">{formatDate(assignment.scheduledVisitAt, true)}</td>
                         <td className="py-2 pr-3 text-xs">
-                          <span className="font-semibold capitalize text-slate-200">{assignment.status}</span>
+                          <span className="font-semibold capitalize text-slate-200">{assignment.offerStatus.replaceAll("_", " ")}</span>
                           {assignment.respondedAt && <span className="block text-slate-500">{formatDate(assignment.respondedAt, true)}</span>}
                           {assignment.rejectionReason && <span className="block text-rose-300">{assignment.rejectionReason}</span>}
                           {assignment.withdrawnReason && <span className="block text-amber-300">{assignment.withdrawnReason}</span>}
@@ -502,12 +512,12 @@ export function AdminMaintenanceRequestDetail({ id }: { id: string }) {
         <aside className="space-y-5">
           <div className="hidden xl:block">{statusControl("desktop")}</div>
 
-          <SectionCard title="Current technician" icon={<CalendarClock className="h-4 w-4 text-emerald-300" />} dark>
+          <SectionCard title={offerPending ? "Pending job offer" : "Current technician"} icon={<CalendarClock className="h-4 w-4 text-emerald-300" />} dark>
             {request.technician ? (
               <div className="text-sm">
                 <Link href={`/care-ops/technicians/${request.technician.id}`} className="font-semibold text-white hover:underline">{request.technician.name}</Link>
                 <p className="text-xs text-slate-400">{request.technician.phone}</p>
-                <p className="mt-2 text-xs text-slate-400">Visit: {formatDate(request.scheduledVisitAt, true)}</p>
+                <p className="mt-2 text-xs text-slate-400">{offerPending ? "Offer sent" : "Visit"}: {offerPending ? formatDate(request.assignments.at(-1)?.assignedAt, true) : formatDate(request.scheduledVisitAt, true)}</p>
               </div>
             ) : <p className="text-sm text-slate-400">No technician assigned.</p>}
           </SectionCard>
@@ -557,9 +567,9 @@ export function AdminMaintenanceRequestDetail({ id }: { id: string }) {
       {pending?.kind === "assign" && (
         <ConfirmDialog
           dark
-          title={replacing ? "Reassign this job?" : "Assign technician?"}
+          title={replacing ? "Send a new job offer?" : "Send job offer?"}
           description={`${eligible?.find((item) => item.id === assignForm.technicianId)?.name ?? "The technician"} will be asked to accept the visit on ${formatDate(new Date(assignForm.scheduledVisitAt).toISOString(), true)}.${replacing ? ` ${request.technician?.name} will be released from this job.` : ""}`}
-          confirmLabel={replacing ? "Reassign" : "Assign"}
+          confirmLabel={replacing ? "Send new offer" : "Send offer"}
           reasonLabel={replacing ? "Reason for reassignment" : undefined}
           reasonRequired={replacing}
           busy={busy}
@@ -570,7 +580,7 @@ export function AdminMaintenanceRequestDetail({ id }: { id: string }) {
             scheduledVisitAt: new Date(assignForm.scheduledVisitAt).toISOString(),
             notes: assignForm.notes.trim() || undefined,
             reason: reason || undefined,
-          }), replacing ? "Job reassigned." : "Technician assigned.").then((ok) => ok && setAssignForm({ technicianId: "", scheduledVisitAt: "", notes: "" }))}
+          }), replacing ? "New job offer sent." : "Job offer sent. Awaiting technician response.").then((ok) => ok && setAssignForm({ technicianId: "", scheduledVisitAt: "", notes: "" }))}
         />
       )}
       {pending?.kind === "save-quotation" && (

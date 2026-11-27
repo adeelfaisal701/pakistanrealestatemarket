@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { HardHat, Loader2, Plus, RefreshCw, Search, Wand2 } from "lucide-react";
 import apiClient, { getApiErrorMessage, type ApiEnvelope } from "@/lib/api-client";
@@ -50,9 +50,11 @@ export function AdminTechnicianManager() {
   const [filters, setFilters] = useState({ search: "", category: "all", state: "all", availability: "all" });
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [rosterRevision, setRosterRevision] = useState(0);
   const [data, setData] = useState<Paginated<TechnicianSummary> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const latestLoad = useRef(0);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
@@ -65,6 +67,7 @@ export function AdminTechnicianManager() {
   }, [filters.search]);
 
   const load = useCallback(async () => {
+    const requestId = ++latestLoad.current;
     setLoading(true);
     setError(null);
     try {
@@ -78,17 +81,22 @@ export function AdminTechnicianManager() {
           availability: filters.availability,
         },
       });
+      if (requestId !== latestLoad.current) return;
+      if (!response?.success || !Array.isArray(response.data?.items)) {
+        throw new Error("The technician roster returned an invalid response.");
+      }
       setData(response.data);
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError));
+      if (requestId === latestLoad.current) setError(getApiErrorMessage(requestError));
     } finally {
-      setLoading(false);
+      if (requestId === latestLoad.current) setLoading(false);
     }
   }, [page, debouncedSearch, filters.category, filters.state, filters.availability]);
 
   useEffect(() => {
     void load();
-  }, [load]);
+    return () => { latestLoad.current += 1; };
+  }, [load, rosterRevision]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -122,7 +130,8 @@ export function AdminTechnicianManager() {
       setCreated({ id: response.data.id, email: form.email.trim(), password: form.password });
       setCreating(false);
       setForm(EMPTY_FORM);
-      void load();
+      setPage(1);
+      setRosterRevision((revision) => revision + 1);
     } catch (requestError) {
       setFormError(getApiErrorMessage(requestError));
     } finally {
@@ -185,10 +194,11 @@ export function AdminTechnicianManager() {
         </label>
       </section>
 
-      {error && <ErrorBanner message={error} onRetry={() => void load()} dark />}
-      {loading && !data ? (
+      {error ? (
+        <ErrorBanner message={error} onRetry={() => void load()} dark />
+      ) : loading || !data ? (
         <LoadingState label="Loading technicians…" dark />
-      ) : !data?.items.length ? (
+      ) : data.items.length === 0 ? (
         <EmptyState dark icon={<HardHat className="h-5 w-5" />} title="No technicians found" description="Add your first technician to start dispatching jobs." />
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -213,7 +223,7 @@ export function AdminTechnicianManager() {
           ))}
         </ul>
       )}
-      {data && data.totalPages > 1 && (
+      {!error && !loading && data && data.totalPages > 1 && (
         <nav aria-label="Pagination" className="flex items-center justify-between text-sm text-slate-300">
           <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className="min-h-10 rounded-lg border border-slate-700 px-4 disabled:opacity-40">Previous</button>
           <span>Page {page} of {data.totalPages}</span>

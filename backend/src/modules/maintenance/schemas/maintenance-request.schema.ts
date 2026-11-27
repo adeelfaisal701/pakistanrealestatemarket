@@ -84,7 +84,7 @@ export class MaintenanceAssignment {
   @Prop({ type: String, maxlength: 1000 })
   notes?: string;
 
-  @Prop({ type: String, enum: AssignmentStatus, default: AssignmentStatus.PENDING })
+  @Prop({ type: String, enum: AssignmentStatus, default: AssignmentStatus.OFFER_PENDING })
   status: AssignmentStatus;
 
   @Prop({ type: Date })

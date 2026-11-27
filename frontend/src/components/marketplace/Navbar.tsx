@@ -81,6 +81,12 @@ export default function Navbar({ showSearch = false, showPostButton = true }: Na
               Rent
             </Link>
             <Link
+              href="/requirements"
+              className="px-3.5 py-2 text-sm font-semibold text-slate-600 hover:text-ink-700 rounded-lg hover:bg-slate-100/80 transition-colors"
+            >
+              Requirements
+            </Link>
+            <Link
               href={showSearch ? "/#popular-locations" : "#popular-locations"}
               className="px-3.5 py-2 text-sm font-semibold text-slate-600 hover:text-ink-700 rounded-lg hover:bg-slate-100/80 transition-colors"
             >
@@ -198,6 +204,14 @@ export default function Navbar({ showSearch = false, showPostButton = true }: Na
               className="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 min-h-[44px]"
             >
               <span>Rent Properties in Lahore</span>
+              <ArrowRight className="h-4 w-4 text-slate-400" />
+            </Link>
+            <Link
+              href="/requirements"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex min-h-[44px] items-center justify-between rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800 hover:bg-emerald-50 dark:text-slate-200 dark:hover:bg-emerald-950/50"
+            >
+              <span>Buyer Requirements</span>
               <ArrowRight className="h-4 w-4 text-slate-400" />
             </Link>
             <Link

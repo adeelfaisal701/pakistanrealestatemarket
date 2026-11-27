@@ -79,18 +79,15 @@ export const apiClient: AxiosInstance = axios.create({
   timeout: 15000,
 });
 
-// Request Interceptor: Attach JWT Token if present in client storage
 apiClient.interceptors.request.use(
   (config) => {
     if (typeof window !== "undefined") {
       const token = localStorage.getItem("auth_token");
-      if (token && config.headers) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
+      if (token && config.headers) config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => Promise.reject(error),
 );
 
 // A 401 from an individual API can be endpoint-specific. The auth guards

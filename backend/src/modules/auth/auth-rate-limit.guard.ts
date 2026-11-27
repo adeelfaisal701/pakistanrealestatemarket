@@ -14,7 +14,12 @@ import {
 interface AuthRequest {
   ip?: string;
   socket?: { remoteAddress?: string };
-  body?: { email?: unknown };
+  body?: {
+    email?: unknown;
+    reporterEmail?: unknown;
+    reporterPhone?: unknown;
+    targetId?: unknown;
+  };
 }
 
 @Injectable()
@@ -24,7 +29,7 @@ export class AuthRateLimitGuard implements CanActivate {
     private readonly rateLimitService: AuthRateLimitService,
   ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const action = this.reflector.get<AuthRateLimitAction>(
       AUTH_RATE_LIMIT_ACTION,
       context.getHandler(),
@@ -37,7 +42,13 @@ export class AuthRateLimitGuard implements CanActivate {
 
     const request = context.switchToHttp().getRequest<AuthRequest>();
     const ipAddress = request.ip ?? request.socket?.remoteAddress ?? 'unknown';
-    this.rateLimitService.consume(action, ipAddress, request.body?.email);
+    const account = request.body?.email ?? request.body?.reporterEmail ?? request.body?.reporterPhone;
+    await this.rateLimitService.consume(
+      action,
+      ipAddress,
+      account,
+      action === 'report' ? request.body?.targetId : undefined,
+    );
     return true;
   }
 }

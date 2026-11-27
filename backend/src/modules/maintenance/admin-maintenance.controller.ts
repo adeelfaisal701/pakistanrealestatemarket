@@ -21,12 +21,8 @@ import {
   AdminNoteDto,
   AdminStatusUpdateDto,
   AssignTechnicianDto,
-  CreateTechnicianDto,
   RecordPaymentDto,
-  TechnicianActivationDto,
-  TechniciansQueryDto,
   UpdateComplaintDto,
-  UpdateTechnicianDto,
   UpsertQuotationDto,
 } from './dto/maintenance.dto';
 import { MaintenanceService } from './maintenance.service';
@@ -126,41 +122,5 @@ export class AdminMaintenanceController {
     @CurrentUser('id') adminId: string,
   ) {
     return this.maintenanceService.addAdminNote(adminId, id, dto.note);
-  }
-
-  @Get('technicians')
-  listTechnicians(@Query() query: TechniciansQueryDto) {
-    return this.technicianService.list(query);
-  }
-
-  @Post('technicians')
-  @UseGuards(AdminMutationRateLimitGuard)
-  createTechnician(@Body() dto: CreateTechnicianDto, @CurrentUser('id') adminId: string) {
-    return this.technicianService.create(adminId, dto);
-  }
-
-  @Get('technicians/:id')
-  getTechnician(@Param('id', ParseObjectIdPipe) id: string) {
-    return this.technicianService.get(id);
-  }
-
-  @Patch('technicians/:id')
-  @UseGuards(AdminMutationRateLimitGuard)
-  updateTechnician(
-    @Param('id', ParseObjectIdPipe) id: string,
-    @Body() dto: UpdateTechnicianDto,
-    @CurrentUser('id') adminId: string,
-  ) {
-    return this.technicianService.update(adminId, id, dto);
-  }
-
-  @Patch('technicians/:id/status')
-  @UseGuards(AdminMutationRateLimitGuard)
-  setTechnicianStatus(
-    @Param('id', ParseObjectIdPipe) id: string,
-    @Body() dto: TechnicianActivationDto,
-    @CurrentUser('id') adminId: string,
-  ) {
-    return this.technicianService.setActive(adminId, id, dto);
   }
 }

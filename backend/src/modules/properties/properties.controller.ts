@@ -242,6 +242,36 @@ export class PropertiesController {
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.AGENT, UserRole.ADMIN)
+  @Patch(':id/availability/confirm')
+  confirmAvailability(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    return this.propertiesService.confirmAvailability(id, user);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.AGENT, UserRole.ADMIN)
+  @Get(':id/availability-history')
+  getAvailabilityHistory(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    return this.propertiesService.getAvailabilityHistory(id, user);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.AGENT, UserRole.ADMIN)
+  @Post(':id/renew')
+  renewListing(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    return this.propertiesService.renewListing(id, user);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.AGENT, UserRole.ADMIN)
   @Post(':id/images')
   @UseInterceptors(
     FilesInterceptor('images', 1, {

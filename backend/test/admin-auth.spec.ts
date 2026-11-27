@@ -69,6 +69,7 @@ test('a valid database bcrypt hash issues a JWT for the database admin identity'
     sub: 'admin-db-id',
     email: 'admin@example.test',
     role: UserRole.ADMIN,
+    sv: 0,
   });
 });
 

@@ -177,8 +177,8 @@ test('migration history versions are independently tracked', async () => {
 });
 
 test('migration allowlist covers audited indexed schemas and declared TTL definitions', () => {
-  assert.equal(APPROVED_INDEX_SCHEMAS.length, 27);
-  for (const modelName of ['MaintenanceRequest', 'TechnicianProfile', 'UserNotification', 'PromoCampaign', 'PromoDailyStat', 'PromoEventDedup', 'PromoSettings']) {
+  assert.equal(APPROVED_INDEX_SCHEMAS.length, 32);
+  for (const modelName of ['RateLimitBucket', 'MaintenanceRequest', 'TechnicianProfile', 'UserNotification', 'PushInstallation', 'PushDelivery', 'PromoCampaign', 'PromoDailyStat', 'PromoEventDedup', 'PromoSettings']) {
     assert.ok(
       APPROVED_INDEX_SCHEMAS.some((entry) => entry.modelName === modelName),
       `${modelName} indexes must be in the explicit migration allowlist`,
@@ -188,10 +188,18 @@ test('migration allowlist covers audited indexed schemas and declared TTL defini
     assert.ok(entry.purpose.length > 0, `${entry.modelName} needs an index purpose`);
     assert.ok(entry.schema.indexes().length > 0, `${entry.modelName} needs declared indexes`);
   }
+  for (const [name, expected] of [
+    ['RequirementConversation', { requirementId: 1, initiatorId: 1 }],
+    ['RequirementMessage', { conversationId: 1, senderId: 1, requestId: 1 }],
+  ] as const) {
+    const entry = APPROVED_INDEX_SCHEMAS.find(candidate => candidate.modelName === name);
+    assert.ok(entry?.schema.indexes().some(([keys, options]) =>
+      options.unique && JSON.stringify(keys) === JSON.stringify(expected)));
+  }
   const ttlIndexes = APPROVED_INDEX_SCHEMAS.flatMap(({ schema }) =>
     schema.indexes().filter(([, options]) => 'expireAfterSeconds' in options),
   );
-  assert.equal(ttlIndexes.length, 4);
+  assert.equal(ttlIndexes.length, 6);
   assert.ok(
     ttlIndexes.some(([keys, options]) => (keys as Record<string, unknown>).expiresAt === 1 && options.expireAfterSeconds === 0),
     "sponsored campaign event de-duplication keys must expire",

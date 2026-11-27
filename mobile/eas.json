@@ -1,0 +1,42 @@
+{
+  "cli": {
+    "version": ">= 27.10.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "production-apk": {
+      "distribution": "internal",
+      "environment": "production",
+      "developmentClient": false,
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://pakistanrealestatemarket-production.up.railway.app/api/v1",
+        "EXPO_PUBLIC_ALLOW_LOCAL_HTTP_API": "0"
+      }
+    },
+    "mobile-test-apk": {
+      "distribution": "internal",
+      "developmentClient": false,
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "http://10.1.1.77:5000/api/v1",
+        "EXPO_PUBLIC_ALLOW_LOCAL_HTTP_API": "1"
+      }
+    },
+    "mobile-test-phone": {
+      "distribution": "internal",
+      "developmentClient": false,
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "http://192.168.43.8:5000/api/v1",
+        "EXPO_PUBLIC_ALLOW_LOCAL_HTTP_API": "1"
+      }
+    }
+  }
+}

@@ -8,8 +8,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Types } from 'mongoose';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { validate } from 'class-validator';
+import { IS_PUBLIC_KEY } from '../src/common/decorators/public.decorator';
+import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard';
 import { BuyerNotificationType } from '../src/modules/buyer/schemas/buyer-notification.schema';
 import { RequirementsService } from '../src/modules/requirements/requirements.service';
+import { MarketplaceRequirementsController, MarketplaceRequirementsQueryDto } from '../src/modules/requirements/marketplace-requirements.controller';
 import { VerifiedAgentGuard } from '../src/modules/requirements/verified-agent.guard';
 import { ClientRequirementStatus } from '../src/modules/requirements/schemas/client-requirement.schema';
 import { rankRequirementProperties } from '../../frontend/src/lib/requirements';
@@ -48,6 +53,106 @@ function makeService(overrides: Record<string, unknown> = {}) {
     (overrides.messagingService ?? {}) as never,
   );
 }
+
+test('marketplace requirements expose bounded, published cards with no buyer-supplied text or account fields', async () => {
+  const cursor = new Types.ObjectId();
+  const buyerId = new Types.ObjectId();
+  const rows = Array.from({ length: 31 }, () => ({
+    _id: new Types.ObjectId(),
+    purpose: 'buy',
+    propertyType: 'House',
+    location: { city: 'Lahore', area: 'Bahria Town, phone 03001234567' },
+    minBudget: 0,
+    buyerId,
+    title: 'Contact 03001234567',
+    description: 'Sensitive text',
+    moderationReason: 'Internal',
+  }));
+  const service = makeService({
+    requirementModel: {
+      find: (filter: unknown) => {
+        assert.deepEqual(filter, { status: 'published', _id: { $lt: cursor } });
+        const result = query(rows);
+        return {
+          ...result,
+          select: (projection: string) => {
+            assert.doesNotMatch(projection, /buyerId|title|description|moderation/);
+            return { ...result, sort: (sort: unknown) => {
+              assert.deepEqual(sort, { _id: -1 });
+              return { ...result, limit: (limit: number) => {
+                assert.equal(limit, 31);
+                return result;
+              } };
+            } };
+          },
+        };
+      },
+    },
+  });
+  const page = await service.listMarketplaceRequirements(String(cursor));
+  assert.equal(page.items.length, 30);
+  assert.equal(page.nextCursor, String(rows[29]._id));
+  assert.equal(page.items[0].area, 'Bahria Town');
+  assert.equal(page.items[0].minBudget, 0);
+  assert.doesNotMatch(JSON.stringify(page), /03001234567|buyerId|description|title|moderation|Sensitive/);
+});
+
+test('marketplace detail and contact deny unpublished or removed requirements', async () => {
+  const id = new Types.ObjectId();
+  const service = makeService({
+    requirementModel: {
+      findOne: (filter: unknown) => {
+        assert.deepEqual(filter, { _id: id, status: 'published' });
+        return query(null);
+      },
+    },
+    userModel: { findOne: () => assert.fail('Unavailable requirements must never disclose contact') },
+  });
+  await assert.rejects(service.getMarketplaceRequirement(String(id)), NotFoundException);
+  await assert.rejects(service.getMarketplaceRequirementContact(String(id)), NotFoundException);
+});
+
+test('only the guarded marketplace contact endpoint returns the buyer phone', async () => {
+  const controller = MarketplaceRequirementsController.prototype;
+  assert.deepEqual(Reflect.getMetadata(GUARDS_METADATA, MarketplaceRequirementsController), [JwtAuthGuard]);
+  assert.equal(Reflect.getMetadata(IS_PUBLIC_KEY, controller.list), true);
+  assert.equal(Reflect.getMetadata(IS_PUBLIC_KEY, controller.detail), true);
+  assert.equal(Reflect.getMetadata(IS_PUBLIC_KEY, controller.contact), undefined);
+  const buyerId = new Types.ObjectId();
+  const id = new Types.ObjectId();
+  const service = makeService({
+    requirementModel: {
+      findOne: () => ({
+        select: (projection: string) => {
+          if (projection.includes('buyerId')) {
+            assert.equal(projection, 'buyerId -_id');
+            return query({ buyerId });
+          }
+          return query({ _id: id, purpose: 'rent', propertyType: 'House' });
+        },
+      }),
+    },
+    userModel: {
+      findOne: (filter: unknown) => {
+        assert.deepEqual(filter, { _id: buyerId, role: UserRole.BUYER, accountStatus: { $in: [UserAccountStatus.ACTIVE, null] } });
+        return query({ phone: '03001234567', email: 'private@example.test' });
+      },
+    },
+  });
+  assert.doesNotMatch(JSON.stringify(await service.getMarketplaceRequirement(String(id))), /buyerId|phone|email/);
+  assert.deepEqual(await service.getMarketplaceRequirementContact(String(id)), { phone: '03001234567' });
+  const dto = new MarketplaceRequirementsQueryDto();
+  dto.cursor = 'invalid';
+  assert.equal((await validate(dto)).length, 1);
+});
+
+test('a published legacy requirement missing its owner never falls back to another buyer', async () => {
+  const service = makeService({
+    requirementModel: { findOne: () => query({}) },
+    userModel: { findOne: () => assert.fail('Contact lookup requires an owning buyer') },
+  });
+  assert.deepEqual(await service.getMarketplaceRequirementContact(String(new Types.ObjectId())), { phone: null });
+});
 
 test('published agent requirements omit owner identity and redact contact details in free text', async () => {
   const requirementId = new Types.ObjectId();

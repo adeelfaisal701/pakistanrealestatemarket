@@ -55,11 +55,7 @@ export function loginHref(returnTo?: string) {
 }
 
 export function hasStoredSession() {
-  try {
-    return Boolean(localStorage.getItem("auth_token"));
-  } catch {
-    return false;
-  }
+  try { return Boolean(localStorage.getItem("auth_token")); } catch { return false; }
 }
 
 export function persistSession(accessToken: string, user: unknown) {

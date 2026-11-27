@@ -9,7 +9,9 @@ import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'fs/promises';
 import { extname, isAbsolute, join, resolve } from 'path';
-import sharp = require('sharp');
+// Sharp 0.35 publishes separate ESM/CJS declarations; this service runs under
+// CommonJS, so load the callable CJS export directly.
+const sharp = require('sharp');
 
 export interface UploadedPropertyImage {
   originalname: string;

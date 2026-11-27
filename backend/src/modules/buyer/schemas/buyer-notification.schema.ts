@@ -6,6 +6,7 @@ export type BuyerNotificationDocument = BuyerNotification & Document;
 export enum BuyerNotificationType {
   SAVED_SEARCH_MATCH = 'saved_search_match',
   PROPERTY_PUBLISHED = 'property_published',
+  PROJECT_PUBLISHED = 'project_published',
   PRICE_CHANGED = 'price_changed',
   AVAILABILITY_CHANGED = 'availability_changed',
   CONVERSATION_MESSAGE = 'conversation_message',
@@ -29,6 +30,9 @@ export class BuyerNotification {
   @Prop({ type: Types.ObjectId, ref: 'Property', default: null })
   propertyId?: Types.ObjectId | null;
 
+  @Prop({ type: String, maxlength: 160 })
+  projectSlug?: string;
+
   @Prop({ type: Types.ObjectId, ref: 'SavedSearch', default: null })
   savedSearchId?: Types.ObjectId | null;
 
@@ -49,6 +53,12 @@ export class BuyerNotification {
 
   @Prop({ type: Date, default: Date.now })
   occurredAt: Date;
+
+  @Prop({ type: Boolean, default: () => process.env.PUSH_DELIVERY_ENABLED === '1' ? true : undefined, select: false })
+  pushPending?: boolean;
+
+  @Prop({ type: String, enum: ['advertisements'], select: false })
+  pushCategory?: 'advertisements';
 }
 
 export const BuyerNotificationSchema =
@@ -58,3 +68,4 @@ BuyerNotificationSchema.index(
   { unique: true, name: 'unique_buyer_notification_event' },
 );
 BuyerNotificationSchema.index({ buyerId: 1, readAt: 1, occurredAt: -1 });
+BuyerNotificationSchema.index({ pushPending: 1, occurredAt: 1 }, { partialFilterExpression: { pushPending: true } });

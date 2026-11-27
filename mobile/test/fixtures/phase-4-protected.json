@@ -1,0 +1,578 @@
+[
+  {
+    "path": "src/app/agent-register.tsx",
+    "hash": "8750F132E7181D23D6BBA4954A13AC8EE635379277FE046B408910C36934FFF2"
+  },
+  {
+    "path": "src/app/agent-required.tsx",
+    "hash": "F171F7EA5A74482EAECFA1B9D133A9B1F55E7E0F385E13E3D6A12CEFE45ADA2F"
+  },
+  {
+    "path": "src/app/agent-sign-in.tsx",
+    "hash": "2649240270013380ED213E32D3A14DE6920A7F0422E66AA89C180DC36FDD3DE0"
+  },
+  {
+    "path": "src/app/care-login.tsx",
+    "hash": "A2E87BC119A9D09034EC7BD44B106F7A77FDFBD3DEFD7749E15FE1B48A18F40B"
+  },
+  {
+    "path": "src/app/care-register.tsx",
+    "hash": "ABF34A0DC1837151378FEFCB86F7CEE016A39C44B151A10E263B1A7B7A6B5FEC"
+  },
+  {
+    "path": "src/app/coming-later.tsx",
+    "hash": "B8F98E0035E9F9D2506FE75D1E732392FFC61539B7A563F344C55478E0F6542B"
+  },
+  {
+    "path": "src/app/home.tsx",
+    "hash": "D6BA8405EA138448C6DAFDE9F16B1E4ED95BD6337EA130A3401F5828E2000DFF"
+  },
+  {
+    "path": "src/app/index.tsx",
+    "hash": "0AEFF2485D6484A70622042A689CF2B4B6AFFB352C2CEDAD5198A449CAC3A2B8"
+  },
+  {
+    "path": "src/app/login.tsx",
+    "hash": "590236869277F4224BFD5A5367733CAC116C4E846AA3F9D39ACF30876A5C704E"
+  },
+  {
+    "path": "src/app/properties.tsx",
+    "hash": "1871C1BAD3CE22CDB98F8D177152956D3B8264AF09E363A3A7DCCAC5BD66AC28"
+  },
+  {
+    "path": "src/app/register.tsx",
+    "hash": "C6E688189E67E15753E08DA6352612056930562201DA53A916E5DBD0A6733ECB"
+  },
+  {
+    "path": "src/app/_layout.tsx",
+    "hash": "1951511D405FF8846431F1939D07CAF1BE559A0E19DFE52B2A0A4D918F7FFF32"
+  },
+  {
+    "path": "src/app/agencies/index.tsx",
+    "hash": "C240A469F9BB8FC1935F86A619569E990B768364D98F53C0A1899F531C406173"
+  },
+  {
+    "path": "src/app/agencies/profile.tsx",
+    "hash": "3877FEC1ED2C5C3298ECC93918116361016999C3D8E523CAB6512ED30B30FDBC"
+  },
+  {
+    "path": "src/app/agent/index.tsx",
+    "hash": "772D2AB541BE2809FF2D768701F9D86EA05B7C5DE59F06F1C72BED96727EADB0"
+  },
+  {
+    "path": "src/app/agent/profile-completion.tsx",
+    "hash": "8C541D3FA1C070736A74532374643353BB251EF44F8A4AA28EF7731701ED5518"
+  },
+  {
+    "path": "src/app/agents/index.tsx",
+    "hash": "72AE1CA206D82DDBA3700CC9BA61E67FA5EA72581277FCB630A6AB087392035F"
+  },
+  {
+    "path": "src/app/agents/[id].tsx",
+    "hash": "89E1A4C1C74533229749E81F1B481B6E30F95B2518E5664FF4646FBEEC2CB3DA"
+  },
+  {
+    "path": "src/app/buyer/index.tsx",
+    "hash": "3CF17D203C93BCBE6166B24D3A2AE3A00240EB27E71127A3472F1F542363BE5A"
+  },
+  {
+    "path": "src/app/care/index.tsx",
+    "hash": "6D3D25BE5ED16F5167F529D216818830F9C49D769CBC76D22FC5721B1FF547A1"
+  },
+  {
+    "path": "src/app/projects/index.tsx",
+    "hash": "A77C876950B5DBCF836D624B92A2CB031774B77F6F41BF4BB1D8EC0756E17A09"
+  },
+  {
+    "path": "src/app/projects/[slug].tsx",
+    "hash": "D7DB62CB163C94023E65842E0109FECBCC385B7335A5082B27D57DC25C57273E"
+  },
+  {
+    "path": "src/app/property/[id].tsx",
+    "hash": "222EDE5774F92E698F8BA7D3C8AD99C4AD8CE4ADB29893AA8CB49C130DD833DD"
+  },
+  {
+    "path": "src/app/technician/index.tsx",
+    "hash": "8FF718F6D6E59385BBA9AABDB24A32EAC122D51F775FBC0EBA46D2F3062D754E"
+  },
+  {
+    "path": "src/components/LaterNotice.tsx",
+    "hash": "7EAEF7DB7ADFE92790DBEADB0AE29505F5E4FA0DCF26FA07CB59F70BC2C83BE8"
+  },
+  {
+    "path": "src/components/RolePlaceholder.tsx",
+    "hash": "391CA995E94C6A3E015A1CF12544EF8501814C867BC5CEE8183E5FE96A9080F2"
+  },
+  {
+    "path": "src/components/auth/RealEstateLoginForm.tsx",
+    "hash": "B1B299AFE860927D95A8DD671BA17B466DFC05D44CDE073C0027113703790835"
+  },
+  {
+    "path": "src/components/buyer/BuyerConversation.tsx",
+    "hash": "D9DB258BA26F376070FF4748BA6252C9AE58BD83AB06AB9BCD1ACB7926CAC006"
+  },
+  {
+    "path": "src/components/buyer/BuyerDashboard.tsx",
+    "hash": "531A78D8D614EFA90F84C7FFE4A08746042A105D9DDC055888BC3F7389DA8B97"
+  },
+  {
+    "path": "src/components/buyer/BuyerInquiries.tsx",
+    "hash": "F543BEAB8EC988331A9C208C66319841EBCDEEDC3EB33069C305CCCC06B1C844"
+  },
+  {
+    "path": "src/components/buyer/BuyerListings.tsx",
+    "hash": "8FAC4D0B51612B5F7528B0AE37F15AB2E8BC575C2EA1D111FE01A7F6C671C2A7"
+  },
+  {
+    "path": "src/components/buyer/BuyerNotificationEntry.tsx",
+    "hash": "D00F9A74F81B098D9E7EED55DB4B6AFD31D3A5F745405729332161FFAB09EEA3"
+  },
+  {
+    "path": "src/components/buyer/BuyerNotifications.tsx",
+    "hash": "7C7C3E22E700F44F0F2A098B39D7AED1A6CE14271561F77093C3B565E2B3A390"
+  },
+  {
+    "path": "src/components/buyer/BuyerProfileScreen.tsx",
+    "hash": "A1B8C1CD6EF7ACA193CFAD938B1D35AA1A357BA7D7FAC3FE8B5D97DACA0CEC2A"
+  },
+  {
+    "path": "src/components/buyer/BuyerRequirementEditor.tsx",
+    "hash": "3C0B616D8D755B90E329FE864E09D5BF8B32FFDCF9533526D850BC22DD6F8A4A"
+  },
+  {
+    "path": "src/components/buyer/BuyerRequirements.tsx",
+    "hash": "A3B842D8049087B816F72D006BC032ED5BB7C3923F70F3E7F1370A14F7065805"
+  },
+  {
+    "path": "src/components/buyer/BuyerSavedSearchEditor.tsx",
+    "hash": "727E3E06D46F61C17E70FE4C1AE000360D7ED9B34508F6D5D0BF84A582AC2AE7"
+  },
+  {
+    "path": "src/components/buyer/BuyerSavedSearches.tsx",
+    "hash": "6F87A4D2182D89F17DFBD8FE1CC3B2F15A6568F4D5A3991FDB225ECB04AA84D9"
+  },
+  {
+    "path": "src/components/buyer/PropertySaveControl.tsx",
+    "hash": "2D4910F1909286EE1D13B0C6F73FDD9F40F794723C08055DCF83BA9640A700A9"
+  },
+  {
+    "path": "src/components/marketplace/DiscoveryCards.tsx",
+    "hash": "007FA1A015CC830D0BC94DE762A85A8AE0F243E57BF0561616FE0610F8374E70"
+  },
+  {
+    "path": "src/components/marketplace/DiscoveryScreen.tsx",
+    "hash": "E08A6E4C3637ED86582DBF1BEBE6125E430505C34D8F1001AA6C98C9260F8DC4"
+  },
+  {
+    "path": "src/components/marketplace/HomeHero.tsx",
+      "hash": "38A51A2EA1474FB55FFE33A4831A9FA38C363A8340001ED4EA7452DA54AB585D"
+  },
+  {
+    "path": "src/components/marketplace/HomeSections.tsx",
+      "hash": "2BDD25C13FC0CC0F61A1A1696216EBF6A1ED6BA003F4FA4746D32D4D441067A6"
+  },
+  {
+    "path": "src/components/marketplace/MarketplaceHome.tsx",
+      "hash": "F2FD04F38A931C77A7D8B0B61006D65E73488D2520DB45653D859C89BB4467EB"
+  },
+  {
+    "path": "src/components/marketplace/PagedCarousel.tsx",
+    "hash": "31334428EA59297F876B837FF1542A67E70EFB4FA1E821074EF3EF997CB9526D"
+  },
+  {
+    "path": "src/components/marketplace/PropertyContactActions.tsx",
+    "hash": "6CC6E1261FE365BFCCD03A9E96408DC299526F9E58F4BDC8D29A9ED0D37115F7"
+  },
+  {
+    "path": "src/components/marketplace/PropertyFeatureSections.tsx",
+    "hash": "9E4B2567848851E3DBAAEDED34D04B8F7059DB1A12F90595B01AE374603EE5EF"
+  },
+  {
+    "path": "src/components/marketplace/PropertyGallery.tsx",
+    "hash": "07F38EE8C4D486DC92F3968FC2E3148951E6A6CE229A65C27F0404B6144D4E58"
+  },
+  {
+    "path": "src/components/marketplace/PropertyListCard.tsx",
+    "hash": "43DA0D6084CB4E06FB09A4BAC4F74DEC3E65C0EBDD6F75C5713D6A1419F8118D"
+  },
+  {
+    "path": "src/components/marketplace/PropertyReportForm.tsx",
+    "hash": "1F7F885DD3EB04DF7B87DF23A533F8ECB7FBEFA209A3BF1ECBE8CA398AF3E14C"
+  },
+  {
+    "path": "src/components/marketplace/PropertyVisitorConversation.tsx",
+    "hash": "1768B5AA16A5D18B19B47137BA048C6A1DDFE7D67924C73D1A967ECD59ACBB97"
+  },
+  {
+    "path": "src/components/marketplace/QueryStates.tsx",
+    "hash": "DCD1A8AF38BDE042C9D9F937544192BCD542314DE62DA208A4C4A5C7ED959F16"
+  },
+  {
+    "path": "src/components/marketplace/RemoteImage.tsx",
+    "hash": "E49324681D615A3F1687853261FBF334764D6D18B236752C7F00B6A8B7156BD9"
+  },
+  {
+    "path": "src/components/marketplace/SimilarPropertiesSection.tsx",
+    "hash": "0A3622F77006959EB9C090F2FC24EF1EB6815FD537E633E1AB0CBDDE5DA0D1A1"
+  },
+  {
+    "path": "src/components/marketplace/SimilarPropertyCard.tsx",
+    "hash": "F0258BC5C9F6F4F7E3406750C7091D498FA585A056C8EBE843AC947944B0619B"
+  },
+  {
+    "path": "src/components/marketplace/SiteFooter.tsx",
+    "hash": "D049079868C8A9DAA8AED544275736FA5B1110C3B3DCE79B1A530B6AEFFC104C"
+  },
+  {
+    "path": "src/components/promotions/SponsoredSection.tsx",
+    "hash": "4EBB8DB2C682BBD38BC7AAA5BCA761AE0C3526A876464ADBB0E01ACBE55C3D77"
+  },
+  {
+    "path": "src/components/ui/AuthScreen.tsx",
+    "hash": "EFB142674D0E5931EAEC3B2D776A86A49C8D98BE6B15DC58766954798F237E37"
+  },
+  {
+    "path": "src/components/ui/Button.tsx",
+    "hash": "508614F6CF31B3F7D6EBDBA8A87259D5D204C4DBAD0C0173FD5E296BCAD5C265"
+  },
+  {
+    "path": "src/components/ui/Field.tsx",
+    "hash": "02519C7F01C31999F08E63CA7EEFA6E5ECEC475581834C75DEC753A04FBA2C30"
+  },
+  {
+    "path": "src/components/ui/Notice.tsx",
+    "hash": "E3A28BFCD64ECA8880216A9CDDABB2FB10E137262D67C636CB5D4A4FC41E7142"
+  },
+  {
+    "path": "src/components/ui/Segmented.tsx",
+    "hash": "2E1BADA6AE9DA120053FA99FB88F23619A823BD9B68E94C3B85349EC8EBBA3A5"
+  },
+  {
+    "path": "src/components/ui/SelectField.tsx",
+    "hash": "66F8E0A9FDA62B3DC1593D67C57FF185CE115D3B65E6AA876A0ADBA3E0BFD64E"
+  },
+  {
+    "path": "src/config/env.ts",
+    "hash": "90830B9CE5CF195FC681640F1357BEFB83ECBD564219E102E02925938CD0D4C6"
+  },
+  {
+    "path": "src/features/analytics/identifiers.ts",
+    "hash": "241464E43ACEE0EC910D74E916D16C296EB6528DF2415AB833BC1203E9F55E4E"
+  },
+  {
+    "path": "src/features/analytics/visitor.ts",
+    "hash": "7E40151F68ABE60187813228D85A9F6A8D7121B889AE5BE08A38171C0A446868"
+  },
+  {
+    "path": "src/features/auth/api.ts",
+    "hash": "EEB2DB47EF61D5AC46D8BD8717890596C2B3A9767FC70F7D326A273E9AF8B927"
+  },
+  {
+    "path": "src/features/auth/roles.ts",
+    "hash": "651D001F54BE41CD1E8BB18B7524D54C136D3F73B135848A8FC3157B55C4A9E2"
+  },
+  {
+    "path": "src/features/auth/session-store.ts",
+    "hash": "C5290985E62A08730493BE8604B07A2CE1A053D08E88636A6EAFBFB3698ED7BB"
+  },
+  {
+    "path": "src/features/auth/types.ts",
+    "hash": "B71FD569BF1F8E5DD7FE69994A00212A05696B8FC8728083393DF54DDF77B5C1"
+  },
+  {
+    "path": "src/features/auth/validation.ts",
+    "hash": "32E1EC767BC0AA2B2446FDC7322270966EDC30EA34384E69D3152626BF7FAC3D"
+  },
+  {
+    "path": "src/features/buyer/api.ts",
+    "hash": "CC4F78AE52BF4A3A09A4A312371810C9721703076CF611BF2B71CFF5E82C3D7A"
+  },
+  {
+    "path": "src/features/buyer/messaging-api.ts",
+    "hash": "0FE7141BED09CA27BD07A43AA27A73195E9FEF680EA60748CEBDF59A4FF90681"
+  },
+  {
+    "path": "src/features/buyer/messaging-queries.ts",
+    "hash": "147BC04C6F0D49EA4D3967A9FAE85F7002D82E629165F27E78441C1DCAAC9B1A"
+  },
+  {
+    "path": "src/features/buyer/messaging.ts",
+    "hash": "4D1FB2D2DB1C612294FAA4D4F34DC15303E95871783CE38CA71F0DEA58C01CA2"
+  },
+  {
+    "path": "src/features/buyer/notifications-api.ts",
+    "hash": "32BDBD4FA43A821F1B3F9876E03EB43F288291360276A094A0E90867D19EE993"
+  },
+  {
+    "path": "src/features/buyer/notifications-queries.ts",
+    "hash": "4CC878044BBCC46E37A4E25E6ADD75F7B7AA866F875153C7DDD78A53C3E3ADFE"
+  },
+  {
+    "path": "src/features/buyer/notifications.ts",
+    "hash": "63343F1D7E771E06EA5F14D46809CC0A491ABBA8A3AC913A3D20F83311004396"
+  },
+  {
+    "path": "src/features/buyer/profile-form.ts",
+    "hash": "1E4442C1E38EF27F6E2011E0BE6C2D229EC4178CE9452166DA20351CBEB0430A"
+  },
+  {
+    "path": "src/features/buyer/queries.ts",
+    "hash": "E9EBC713EDCA2D18FEB72922483890BD0C08C69FF6339904F9768286FFCABBF7"
+  },
+  {
+    "path": "src/features/buyer/requirements-api.ts",
+    "hash": "061BB1811883227163637C6970BC08570242171E75554B38A313150A523876F9"
+  },
+  {
+    "path": "src/features/buyer/requirements-queries.ts",
+    "hash": "4B16BDD22049F0253C372C1635F82AB7326DB7015336A530E81CDD3680B083F4"
+  },
+  {
+    "path": "src/features/buyer/requirements.ts",
+    "hash": "DEE99EBEA51F541F270B0DF54524EDA203EF9E23A7C5A672FDE40E300958235E"
+  },
+  {
+    "path": "src/features/buyer/routes.ts",
+    "hash": "20BBB65D40FF4DA46D5E687092A2E44F66ADB9EF32EF46E09938A283621838CE"
+  },
+  {
+    "path": "src/features/buyer/saved-api.ts",
+    "hash": "5155834F4CBA97705DCBFE62CE337F1115311D2B91F04D3F06647DA470A07B82"
+  },
+  {
+    "path": "src/features/buyer/saved-queries.ts",
+    "hash": "8FCCFCEF58699BFC526D596911C435F93D0878F0F746F8820CF7DD40C3CD5923"
+  },
+  {
+    "path": "src/features/buyer/saved-search.ts",
+    "hash": "0F8A01F0C828266EA9EDA6ECB285DF6317F7E93F42772EA7FCF5985A742DCE99"
+  },
+  {
+    "path": "src/features/buyer/search-prefill.ts",
+    "hash": "2953B872DB709AED4D52FED7311DD3F8D66A74106CFF85B17B95F017141B7FCA"
+  },
+  {
+    "path": "src/features/buyer/session.ts",
+    "hash": "35B204239E93AC51A266B75E7C07B34AE01367ED8D07718517E1E239BC91701A"
+  },
+  {
+    "path": "src/features/buyer/use-messaging-active.ts",
+    "hash": "79A5777E244E8D0273CFD9654E6C2D766F5377B1B9C2649761D940A0EAC69911"
+  },
+  {
+    "path": "src/features/buyer/use-notifications-active.ts",
+    "hash": "FA34446927BEA9440B39E21272D9E5679E0EA5A4E145E5C9F1DDD6639E965904"
+  },
+  {
+    "path": "src/features/buyer/use-requirements-active.ts",
+    "hash": "2C83DFB286B55F6E685A60745095079888ED5BD54729DB2C3971AD43CB1E6ABA"
+  },
+  {
+    "path": "src/features/marketplace/api.ts",
+    "hash": "8A9736ED65BDF0CEE2FF2CA9FFA0E45A4069C40C0B6DD119B89F1DA666B45CC3"
+  },
+  {
+    "path": "src/features/marketplace/format.ts",
+    "hash": "B71425AA1E4C1C9659BA3711E9D1D1E947EA0CD9B4DDEB462F62862D60525E94"
+  },
+  {
+    "path": "src/features/marketplace/later.ts",
+    "hash": "61C58C6116D56B46AD663C0F66724CE939E4FB9E9E18D1DD85153523286ADD67"
+  },
+  {
+    "path": "src/features/marketplace/routes.ts",
+    "hash": "DFF2EF1F7D7BA50E97B7F38F86CE2C0C1A11903936B375BD29FFA7A9F5FC5100"
+  },
+  {
+    "path": "src/features/marketplace/search.ts",
+    "hash": "6CCB3F02C9EFEDC12C97DBA78C98D4A602353C361887B04ED8980B3DD5760432"
+  },
+  {
+    "path": "src/features/promotions/api.ts",
+    "hash": "BBC29E44902AC2BEFA95FF5377F012DBDBA3E4356A179FA6BD60D2EDBE7991E0"
+  },
+  {
+    "path": "src/features/promotions/impression-policy.ts",
+    "hash": "CA5BB5AB77DB3EDE6D620386A7C3BF2486589D1FD4FF972282D8694B04C63C10"
+  },
+  {
+    "path": "src/features/promotions/public-client.ts",
+    "hash": "24C34C95704A55662C029BC41FA641804A32C671535D9FFBFB889C3DF06FAEEF"
+  },
+  {
+    "path": "src/features/promotions/types.ts",
+    "hash": "881F8EAFB7EC78456242A4636DD06E7A08E93AB985B10FC0A68EF5F3021FE4F8"
+  },
+  {
+    "path": "src/features/promotions/visibility-context.tsx",
+    "hash": "A5E85A6EAAE983B1B054BFBEBA429CDE1E337E94105536DA47BABDA57CAEA245"
+  },
+  {
+    "path": "src/features/promotions/visitor.ts",
+    "hash": "FE15C8AC488FB542B5056DF5AC73DF0C6B2E7D37053595143CB62A13F193FD26"
+  },
+  {
+    "path": "src/features/property-conversations/api.ts",
+    "hash": "FD3419276ED547858D432443E95EEB871BE35516A8BBA4C5005E3FDE19773639"
+  },
+  {
+    "path": "src/features/property-conversations/storage.ts",
+    "hash": "8E5AFEB6F0F25931FB2CC3610AE0EF6E289595D19BC1FCB9356F005D40F3BB54"
+  },
+  {
+    "path": "src/features/property-conversations/types.ts",
+    "hash": "F83E7269EADAFC38BF2DF895B1D749D8C5AA29BFB7CDD743587EA1D876BCF117"
+  },
+  {
+    "path": "src/features/property-conversations/validation.ts",
+    "hash": "219A99F5DE8C6E76009A2DF880A0BC9BC9BEDA3CE7E7AFB15C033860A8CDCE70"
+  },
+  {
+    "path": "src/features/property-details/analytics.ts",
+    "hash": "292D3DD736026FD3FFF3DCA766A6503123B369EEE48BD78F81CA7DB56F93C133"
+  },
+  {
+    "path": "src/features/property-details/contact-actions.ts",
+    "hash": "7A4D77B81BEA23673A9CD9B23D7C4E8EF20F2AE42004897ABD24C2A965A62641"
+  },
+  {
+    "path": "src/features/property-details/presentation.ts",
+    "hash": "E32E01F9B02DBFA71AF28C84CB53E5D34C068945C387C49DBEB67F2BFB889250"
+  },
+  {
+    "path": "src/features/property-details/similar-properties.ts",
+    "hash": "F275F3DB25C100B87A44956567DEEB71E756B97F649F765F4931BDC1F72ABAFC"
+  },
+  {
+    "path": "src/features/property-details/use-property-view-analytics.ts",
+    "hash": "7261E3335BC233A4EA77F0CF246C02F4A894B6E71A2EC000CDA331031D53723A"
+  },
+  {
+    "path": "src/features/property-reports/api.ts",
+    "hash": "033883BA07D38D271541B35071D931A4D45B88FFF323CE7BD412296F40AE4E61"
+  },
+  {
+    "path": "src/features/property-reports/types.ts",
+    "hash": "8420B8288DEAE5EC1720D0CFB33DB0FA5D4403D914B783DBD1C5F7D16779E0FB"
+  },
+  {
+    "path": "src/features/property-reports/validation.ts",
+    "hash": "E85D801AA1C2258EFC566D411D5FA1EE233AB14765642E4E1CC3808EEF1E5DB2"
+  },
+  {
+    "path": "src/features/public-interactions/client.ts",
+    "hash": "D34EE070267F12C44E2F0D89730A2EA2F1E7315BC2D4CC45962181592D560259"
+  },
+  {
+    "path": "src/lib/api-client.ts",
+    "hash": "6659BC636339C551873DE59BACD92C0A823D3BEDA794B59988718015325A1BBA"
+  },
+  {
+    "path": "src/lib/media-url.ts",
+    "hash": "4378539DBB8FD54315E76AC55987FCBD32B38BA27B594EB973A317FC4D381013"
+  },
+  {
+    "path": "src/lib/query-client.ts",
+    "hash": "FB7D74861AA90C58D4815B0D84CE3A9C985C0170EAC1ADD9328A2ADA54AA30D7"
+  },
+  {
+    "path": "src/lib/query-presentation.ts",
+    "hash": "953A1B097275B56C7AD5E0E9E2F7664B71A2197801311A88DEE7A64BD55EF3F2"
+  },
+  {
+    "path": "src/lib/safe-url.ts",
+    "hash": "40603982005F7633C9B54AA34195BC27BF888396C9CBD398D0A109DD267DF24A"
+  },
+  {
+    "path": "src/lib/secure-storage.ts",
+    "hash": "95CA7FF2CF0A2609DBAC2F076AFF45F18275DB92DD1B5C3099AF2D862C18FF56"
+  },
+  {
+    "path": "src/theme/tokens.ts",
+      "hash": "737537ECA71016BEDFF4C91399EAC764E47F89CF8DFFB24D41BF947D07E93A7B"
+  },
+  {
+    "path": "src/types/admin.ts",
+    "hash": "D7074FFF101219EB70E0B6FB607237BB43B5D78959D2BFDFF855ECA70006916B"
+  },
+  {
+    "path": "src/types/crm.ts",
+    "hash": "215FFA6091D50993D39AE65921F8102ECBF6B8460DADC9672C1D5C097F0266C0"
+  },
+  {
+    "path": "src/types/development-project.ts",
+    "hash": "18587F920F75506C4F49CE764CF5E0D1AC7688F331621FB582154D4A7E9DF4FE"
+  },
+  {
+    "path": "src/types/index.ts",
+    "hash": "199BB0304A29057304902FF8BB8C917681C7EBFE3BBEFC47E8E18DF3FE22E40E"
+  },
+  {
+    "path": "src/types/maintenance.ts",
+    "hash": "83772914993AF0FDF920AC6F22A5BFD854341819930830D49BFB428690A9D9AB"
+  },
+  {
+    "path": "src/types/marketplace.ts",
+    "hash": "F1DD2E6E829315C3E52C55BC5813594B51A51505F26F8BA0F4956521257B2FC4"
+  },
+  {
+    "path": "src/types/property.ts",
+    "hash": "0AA431C256E70B41F2321A16906CBE1F0EB857F6BD2315EFF7CAB6350796DA0E"
+  },
+  {
+    "path": "test/baseline-stabilization.test.cjs",
+    "hash": "DE1BE3B80A62815E405D29D988B756B8A7B7F23FF862F0903C85D65E164F6422"
+  },
+  {
+    "path": "test/phase-1-corrections.test.cjs",
+    "hash": "CF14C3B0B74A36B74D4A07F26E908BBC4B08E8461C1BBA8C979482EB1CFED67D"
+  },
+  {
+    "path": "test/phase-1-discovery.test.cjs",
+    "hash": "8844D546C3A632B9F4F1FE67FF67BD04D4128BA9213A2318007E93F8E7CE94D6"
+  },
+  {
+    "path": "test/phase-2-contact-analytics.test.cjs",
+    "hash": "84D246DAE8F6421260128AD13460E6FF2E9AD099F6D30D2CA6FF5C8C4D85845A"
+  },
+  {
+    "path": "test/phase-2-property-detail-promotions.test.cjs",
+    "hash": "05A637E7EF380284198FFA5ABAD517F8A91091FD7E13663AFAEAAE0762AD9B90"
+  },
+  {
+    "path": "test/phase-2-property-details.test.cjs",
+    "hash": "A76A40778258A5942A79734E452EE384D1947D2F2F25740FFF7F4D0B4E998EBF"
+  },
+  {
+    "path": "test/phase-2-property-reporting.test.cjs",
+      "hash": "177E6BC803484F2C45DA5868262A0B257ED58D2068259185C8F0F9DBEE23FA78"
+  },
+  {
+    "path": "test/phase-2-similar-properties.test.cjs",
+    "hash": "BABF60DC4408E1C305C7C8E00E2287E73279B14BE8310B18230B49CDE3ECEAB5"
+  },
+  {
+    "path": "test/phase-2-visitor-chat.test.cjs",
+      "hash": "BD0CF4F2AC37166DF91DBDA5213DCB8117A4044662B6A1468B694EF51F7B6EEF"
+  },
+  {
+    "path": "test/phase-3b-buyer.test.cjs",
+    "hash": "5411D27DB58F9243C83CA6EA78CE8A616FE2256F804AAACFF794462CFBE936DA"
+  },
+  {
+    "path": "test/phase-3c-buyer.test.cjs",
+    "hash": "5264720756681F3C3637FD19E3DA5DD8ACEEC13BCB3F42C733A67D8D4A685C8C"
+  },
+  {
+    "path": "test/phase-3d-buyer.test.cjs",
+    "hash": "B7E1FF3A0EC2BFCB8C9733B9BACDDA5316BFF10B8BE5187724D47B05F6A9D344"
+  },
+  {
+    "path": "test/phase-3e-buyer.test.cjs",
+    "hash": "46592E37C2394D6EFA5837B6FE7A4164C84892D0E3AF2BF6CE438D30E421757E"
+  },
+  {
+    "path": "test/phase-3f-buyer.test.cjs",
+    "hash": "9D44F106DCEE3923346FE47C5A426F435ECA0ACB33C42B2AB2431A94C5B537CF"
+  }
+]

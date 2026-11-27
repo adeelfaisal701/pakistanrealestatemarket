@@ -9,6 +9,7 @@ import { AdminProjectsController } from './admin-projects.controller';
 import { ProjectDocumentStorageService } from './project-document-storage.service';
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 import {
   DevelopmentProject,
   DevelopmentProjectSchema,
@@ -16,6 +17,7 @@ import {
 
 @Module({
   imports: [
+    NotificationsModule,
     MongooseModule.forFeature([
       { name: DevelopmentProject.name, schema: DevelopmentProjectSchema },
       { name: Property.name, schema: PropertySchema },

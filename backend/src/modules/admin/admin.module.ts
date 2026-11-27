@@ -22,12 +22,14 @@ import { PropertyMessage, PropertyMessageSchema } from '../crm/schemas/property-
 import { DevelopmentProject, DevelopmentProjectSchema } from '../projects/schemas/development-project.schema';
 import { Agency, AgencySchema } from '../agencies/schemas/agency.schema';
 import { PropertyImageStorageService } from '../properties/property-image-storage.service';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [
     PropertiesModule,
     UsersModule,
     CrmModule,
+    AuthModule,
     MongooseModule.forFeature([
       { name: AdminActivity.name, schema: AdminActivitySchema },
       { name: UserReport.name, schema: UserReportSchema },

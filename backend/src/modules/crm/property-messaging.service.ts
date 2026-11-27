@@ -42,6 +42,7 @@ import {
   BuyerNotificationDocument,
   BuyerNotificationType,
 } from '../buyer/schemas/buyer-notification.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   BuyerProfile,
   BuyerProfileDocument,
@@ -91,6 +92,7 @@ export class PropertyMessagingService {
     @Optional()
     @InjectModel(BuyerProfile.name)
     private readonly buyerProfileModel?: Model<BuyerProfileDocument>,
+    @Optional() private readonly accountNotifications?: NotificationsService,
   ) {}
 
   async createVisitorSession(propertyId: string, sourceAddress = 'unknown') {
@@ -107,7 +109,7 @@ export class PropertyMessagingService {
     if (!property) {
       throw new NotFoundException('Visitor chat is unavailable for this property.');
     }
-    this.authRateLimitService.consume(
+    await this.authRateLimitService.consume(
       'visitor-session',
       sourceAddress,
       undefined,
@@ -135,7 +137,7 @@ export class PropertyMessagingService {
       propertyId,
     );
     const visitorHash = visitorSession.tokenHash;
-    this.authRateLimitService.consume(
+    await this.authRateLimitService.consume(
       'visitor-conversation',
       sourceAddress,
       visitorHash,
@@ -247,7 +249,7 @@ export class PropertyMessagingService {
     sourceAddress = 'unknown',
   ) {
     const visitorSession = await this.validateVisitorSession(sessionToken);
-    this.authRateLimitService.consume(
+    await this.authRateLimitService.consume(
       'visitor-read',
       sourceAddress,
       visitorSession.tokenHash,
@@ -610,7 +612,7 @@ export class PropertyMessagingService {
       visitorSession,
     );
     if (visitorSession) {
-      this.authRateLimitService.consume(
+      await this.authRateLimitService.consume(
         'visitor-read',
         sourceAddress,
         visitorSession.tokenHash,
@@ -768,7 +770,7 @@ export class PropertyMessagingService {
     const content = dto.content.trim();
     if (!content) throw new BadRequestException('Message cannot be empty.');
     if (senderType === PropertyMessageSenderType.VISITOR && visitorSession) {
-      this.authRateLimitService.consume(
+      await this.authRateLimitService.consume(
         'visitor-message',
         sourceAddress ?? 'unknown',
         visitorSession.tokenHash,
@@ -867,6 +869,13 @@ export class PropertyMessagingService {
       this.buyerNotificationModel
     ) {
       await this.createBuyerMessageNotification(conversation, message);
+    }
+    if (senderType === PropertyMessageSenderType.BUYER && process.env.PUSH_DELIVERY_ENABLED === '1') {
+      await this.accountNotifications?.notifyUser(conversation.agentId, {
+        type: 'marketplace.agent_inquiry', title: 'New property inquiry',
+        message: 'A buyer sent an inquiry for your listing.', link: `/agent/conversations/${conversation._id}`,
+        entityType: 'conversation', entityId: String(conversation._id), dedupeKey: `marketplace:inquiry:${message._id}`,
+      });
     }
     return this.serializeMessage(message);
   }

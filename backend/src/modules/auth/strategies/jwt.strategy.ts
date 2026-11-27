@@ -6,6 +6,7 @@ import { UsersService } from '../../users/users.service';
 import { UserAccountStatus, UserRole } from '../../users/schemas/user.schema';
 import { isAgentProfileComplete } from '../../users/agent-profile.utils';
 
+
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
@@ -19,7 +20,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: { sub: string; email: string; role: string }) {
+  async validate(payload: { sub: string; email: string; role: string; sv?: number }) {
     const user = await this.usersService.findById(payload.sub);
     if (!user) {
       throw new UnauthorizedException('Invalid user credentials');
@@ -29,6 +30,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       user.accountStatus !== UserAccountStatus.ACTIVE
     ) {
       throw new UnauthorizedException('This account is not active');
+    }
+    if (!Number.isInteger(payload.sv) || payload.sv !== (user.sessionVersion ?? 0)) {
+      throw new UnauthorizedException('This session has been revoked');
     }
     return {
       id: payload.sub,

@@ -9,7 +9,6 @@ import {
   Bell,
   Building2,
   ChevronRight,
-  ClipboardList,
   Headphones,
   Home,
   LogOut,
@@ -27,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { useAgentStore } from "@/lib/agent-store";
 import apiClient, { getApiErrorMessage, type ApiEnvelope } from "@/lib/api-client";
 import { useAgentIdentity } from "@/hooks/use-agent-identity";
+import { AgentNotificationPanel } from "@/components/crm/AgentNotificationPanel";
 import { clearAgentDashboardData } from "@/lib/agent-session-data";
 
 type BadgeKey = "newLeads" | "unreadConversations";
@@ -44,17 +44,16 @@ const NAVIGATION: NavItem[] = [
   { name: "My Ads", shortName: "Ads", icon: Megaphone, href: "/agent/ads" },
   { name: "Leads", shortName: "Leads", icon: Users, href: "/agent/leads", badgeKey: "newLeads" },
   { name: "Calls & Messages", shortName: "Calls", icon: Phone, href: "/agent/calls", badgeKey: "unreadConversations" },
-  { name: "Listings", shortName: "Listings", icon: Building2, href: "/agent/listings" },
   { name: "Agency Profile", shortName: "Agency", icon: Building2, href: "/agent/agency-profile" },
-  { name: "Client Requirements", shortName: "Requests", icon: ClipboardList, href: "/agent/requirements" },
 ];
 
 const MORE_NAVIGATION = NAVIGATION.filter((item) =>
-  ["/agent/leads", "/agent/listings", "/agent/agency-profile", "/agent/requirements"].includes(item.href),
+  ["/agent/leads", "/agent/agency-profile"].includes(item.href),
 );
 
 function isItemActive(pathname: string, href: string): boolean {
   if (href === "/agent") return pathname === "/agent";
+  if (href === "/agent/ads" && pathname.startsWith("/agent/listings/")) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -97,6 +96,7 @@ export function AgentSidebar() {
     const handleAuthChange = () => {
       requestVersion.current += 1;
       setUnreadConversations(null);
+      setMobileNotificationsOpen(false);
       void loadUnreadConversations();
     };
     const handleStorage = (event: StorageEvent) => {
@@ -290,11 +290,7 @@ export function AgentSidebar() {
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            aria-label={
-              (unreadConversations ?? 0) > 0
-                ? `Notifications, ${unreadConversations} unread conversations`
-                : "Notifications"
-            }
+            aria-label="Notifications"
             aria-expanded={mobileNotificationsOpen}
             onClick={() => {
               setMobileNotificationsOpen((open) => !open);
@@ -302,16 +298,7 @@ export function AgentSidebar() {
             }}
             className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-200 hover:bg-white/10"
           >
-            <span className="relative">
-              <Bell className="h-5 w-5" />
-              {(unreadConversations ?? 0) > 0 && (
-                <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
-                  {unreadConversations && unreadConversations > 9
-                    ? "9+"
-                    : String(unreadConversations ?? 0)}
-                </span>
-              )}
-            </span>
+            <Bell className="h-5 w-5" />
           </button>
           <Link
             href="/agent/agency-profile"
@@ -343,19 +330,7 @@ export function AgentSidebar() {
 
       {mobileNotificationsOpen && (
         <div className="fixed right-3.5 top-[5rem] z-50 w-[min(18rem,calc(100vw-1.75rem))] rounded-xl border border-[#20334D] bg-[#101F35] p-4 text-sm text-slate-300 shadow-xl md:hidden">
-          <p className="font-semibold text-white">Notifications</p>
-          {(unreadConversations ?? 0) > 0 ? (
-            <Link
-              href="/agent/calls"
-              onClick={() => setMobileNotificationsOpen(false)}
-              className="mt-2 flex min-h-10 items-center justify-between gap-2 rounded-lg bg-[#14243B] px-3 text-xs text-[#9CAFC5]"
-            >
-              <span>{unreadConversations} unread conversation{unreadConversations === 1 ? "" : "s"}</span>
-              <ChevronRight className="h-4 w-4 shrink-0" />
-            </Link>
-          ) : (
-            <p className="mt-1">Agent notifications are not available yet.</p>
-          )}
+          <AgentNotificationPanel />
         </div>
       )}
 

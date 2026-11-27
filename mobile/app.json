@@ -1,0 +1,96 @@
+{
+  "expo": {
+    "name": "Ghar Safar",
+    "slug": "ghar-safar",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#008f68",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.gharsafar.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "gharsafar.vercel.app",
+              "pathPrefix": "/property/"
+            },
+            {
+              "scheme": "https",
+              "host": "gharsafar.vercel.app",
+              "path": "/properties"
+            },
+            {
+              "scheme": "https",
+              "host": "gharsafar.vercel.app",
+              "path": "/agents"
+            },
+            {
+              "scheme": "https",
+              "host": "gharsafar.vercel.app",
+              "pathPrefix": "/agents/"
+            },
+            {
+              "scheme": "https",
+              "host": "gharsafar.vercel.app",
+              "path": "/agencies"
+            },
+            {
+              "scheme": "https",
+              "host": "gharsafar.vercel.app",
+              "path": "/projects"
+            },
+            {
+              "scheme": "https",
+              "host": "gharsafar.vercel.app",
+              "pathPrefix": "/projects/"
+            }
+          ]
+        }
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-font"
+    ],
+    "scheme": "gharsafar",
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "mobileTestProfile": "mobile-test-phone",
+      "nativePushEnabled": true,
+      "eas": {
+        "projectId": "f3f74041-4bab-48ac-b06b-b8ca8ec93bfe"
+      }
+    },
+    "owner": "faisaladeel"
+  }
+}

@@ -9,6 +9,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { ActiveTechnicianGuard } from './active-technician.guard';
 import { AdminMaintenanceController } from './admin-maintenance.controller';
+import { AdminTechniciansController } from './admin-technicians.controller';
 import { CustomerMaintenanceController } from './customer-maintenance.controller';
 import { MaintenanceImageStorageService } from './maintenance-image-storage.service';
 import { MaintenanceService } from './maintenance.service';
@@ -37,6 +38,7 @@ import { TechnicianManagementService } from './technician-management.service';
     CustomerMaintenanceController,
     TechnicianJobsController,
     AdminMaintenanceController,
+    AdminTechniciansController,
   ],
   providers: [
     MaintenanceService,

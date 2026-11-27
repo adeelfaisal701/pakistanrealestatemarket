@@ -41,6 +41,10 @@ export class User {
   @Prop({ required: true })
   passwordHash: string;
 
+  /** Incrementing this value revokes every access token issued previously. */
+  @Prop({ type: Number, default: 0, min: 0, select: false })
+  sessionVersion: number;
+
   @Prop({ type: String, enum: UserRole, default: UserRole.BUYER })
   role: UserRole;
 

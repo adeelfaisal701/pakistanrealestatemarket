@@ -14,7 +14,8 @@ export type MaintenanceStatus =
   | "disputed";
 
 export type QuotationStatus = "draft" | "sent" | "approved" | "rejected";
-export type AssignmentStatus = "pending" | "accepted" | "rejected" | "withdrawn" | "completed";
+export type AssignmentStatus = "offer_pending" | "pending" | "accepted" | "rejected" | "cancelled" | "withdrawn" | "completed";
+export type TechnicianOfferStatus = "not_assigned" | "offer_pending" | "accepted" | "rejected" | "cancelled" | "completed";
 export type ComplaintStatus = "open" | "in_review" | "resolved" | "closed";
 export type TechnicianAvailability = "available" | "busy" | "unavailable" | "on_leave";
 
@@ -96,6 +97,7 @@ export interface MaintenanceListItem {
   preferredTimeSlot: string;
   scheduledVisitAt: string | null;
   quotationStatus: QuotationStatus | null;
+  offerStatus: TechnicianOfferStatus;
   hasOpenComplaint: boolean;
   createdAt: string;
   updatedAt: string;
@@ -108,7 +110,17 @@ export interface CustomerMaintenanceRequest extends MaintenanceListItem {
   address: MaintenanceAddress;
   contact: { name: string; phone: string; email?: string };
   images: MaintenanceImage[];
-  technician: { name: string; phone: string | null } | null;
+  technician: {
+    id: string;
+    name: string;
+    phone: string | null;
+    avatarUrl: string | null;
+    verified: boolean;
+    skills: string[];
+    services: string[];
+    serviceAreas: string[];
+    city: string | null;
+  } | null;
   technicianPending: boolean;
   quotation: MaintenanceQuotation | null;
   paymentStatus: "unpaid" | "partially_paid" | "paid";
@@ -145,6 +157,7 @@ export interface TechnicianJob {
   updatedAt: string;
   myAssignment: {
     status: AssignmentStatus;
+    offerStatus: TechnicianOfferStatus;
     assignedAt: string;
     respondedAt: string | null;
     scheduledVisitAt: string | null;
@@ -194,6 +207,7 @@ export interface AdminMaintenanceRequest extends MaintenanceListItem {
     scheduledVisitAt: string | null;
     notes: string | null;
     status: AssignmentStatus;
+    offerStatus: TechnicianOfferStatus;
     respondedAt: string | null;
     rejectionReason: string | null;
     withdrawnReason: string | null;

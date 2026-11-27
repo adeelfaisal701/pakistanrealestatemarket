@@ -1,0 +1,57 @@
+import { useState } from 'react';
+import { Switch, View } from 'react-native';
+import { Button } from '@/components/ui/Button';
+import { Field } from '@/components/ui/Field';
+import { careApi, postCare, requestPath, uploadCare } from '@/features/property-care/api';
+import { useCareAction, useCareRead } from '@/features/property-care/hooks';
+import { currentCare } from '@/features/property-care/session';
+import { paymentBalance } from '@/features/property-care/validation';
+import type { CustomerMaintenanceRequest, TechnicianJob } from '@/features/property-care/types';
+import type { CareProps } from './CareWorkspace';
+import { Card, Choice, Feedback, Line, Result, call, confirm } from './UI';
+import { PhotoUpload } from './PhotoUpload';
+import { PrivateMaintenanceImage } from './PrivateMaintenanceImage';
+const checklistLabels=['Problem resolved and tested','Work area cleaned','Before and after photos uploaded','Customer walked through the completed work'];
+export function RequestDetail({session,active,id}:CareProps&{id:string}) {
+  const query=useCareRead(session,['detail',id],signal=>careApi.detail(session,id,signal),active,true),action=useCareAction(session);
+  const [reason,setReason]=useState(''),[note,setNote]=useState(''),[rating,setRating]=useState('5'),[comment,setComment]=useState(''),[subject,setSubject]=useState(''),[complaint,setComplaint]=useState(''),[summary,setSummary]=useState(''),[checks,setChecks]=useState(checklistLabels.map(label=>({label,done:false})));
+  const tech=session.role==='technician',path=requestPath(session,id);
+  const send=(suffix:string,body:unknown)=>action.run(`request:${id}`,signal=>postCare(path+'/'+suffix,body,signal));
+  return <Card title={tech?'Assigned job':'Maintenance request'}><Result query={query}>{record=>{
+    const job=record as TechnicianJob,customer=record as CustomerMaintenanceRequest;
+    const disabled=action.busy||!active||query.isError;
+    return <><Line>{record.reference} · {record.title}</Line><Line>{record.statusLabel}</Line><Line>{record.categoryLabel} · {record.area}, {record.city}</Line>
+      {tech&&!job.isCurrent?<><Line>This assignment is no longer yours. Private details are unavailable.</Line><Line>Your assignment: {job.myAssignment?.status} · {job.myAssignment?.rejectionReason}</Line></>:<>
+      <Line>{record.description}</Line>{record.address?<Line>{record.address.line}, {record.address.area}, {record.address.city}</Line>:<Line>Exact address is available after acceptance.</Line>}
+      {record.contact?<><Line>{record.contact.name} · {record.contact.phone}</Line><Button label="Call contact" variant="outline" onPress={()=>call(record.contact!.phone)}/></>:null}
+      {!tech&&customer.technician?<><Line>Technician: {customer.technician.name}</Line>{customer.technician.phone?<Button label="Call assigned technician" variant="outline" onPress={()=>call(customer.technician!.phone!)}/>:null}</>:null}
+      <Line>Preferred: {record.preferredVisitDate?new Date(record.preferredVisitDate).toLocaleDateString():'Not specified'} · {record.preferredTimeSlot}</Line><Line>Scheduled: {record.scheduledVisitAt?new Date(record.scheduledVisitAt).toLocaleString():'Awaiting scheduling'}</Line>
+      {tech?<Line>Assignment: {job.myAssignment?.status} · {job.myAssignment?.dispatchNotes}</Line>:null}
+      <Card title="Private photos">{!record.images?.length?<Line>No photos yet.</Line>:record.images.map(image=><View key={image.id}><Line>{image.kind} · {new Date(image.uploadedAt).toLocaleString()}</Line><PrivateMaintenanceImage session={session} active={active&&!query.isError} requestId={id} imageId={image.id}/></View>)}
+      {!tech&&customer.actions.canUploadImages?<PhotoUpload disabled={disabled} remaining={8-(record.images??[]).filter(p=>p.kind==='problem').length} contextKey={`${session.role}:${session.accountId}:${session.version}:${id}:problem`} canUpload={()=>active&&currentCare(session)} onUpload={files=>action.run(`request:${id}`,signal=>uploadCare(session,id,files,'problem',signal))}/>:null}
+      {tech&&job.actions?.canUploadPhotos?(['before','after'] as const).map(kind=><View key={kind}><Line>{kind==='before'?'Before-work':'After-work'} photos</Line><PhotoUpload disabled={disabled} remaining={12-(job.images??[]).filter(p=>p.kind===kind).length} contextKey={`${session.role}:${session.accountId}:${session.version}:${id}:${kind}`} canUpload={()=>active&&currentCare(session)} onUpload={files=>action.run(`request:${id}`,signal=>uploadCare(session,id,files,kind,signal))}/></View>):null}
+      <Line>If an upload fails, refresh the request and check its photos before explicitly retrying. The API cannot deduplicate a replay.</Line></Card>
+      {record.quotation?<Card title="Quotation"><Line>PKR {record.quotation.total.toLocaleString()} · {record.quotation.status} · Version {record.quotation.version}</Line>{!tech?<><Line>Inspection: {customer.quotation!.inspectionCharge} · Labor: {customer.quotation!.laborCharge} · Materials: {customer.quotation!.materialCharge}</Line>{customer.quotation!.additionalCharges.map((charge,i)=><Line key={i}>{charge.label}: PKR {charge.amount}</Line>)}<Line>{customer.quotation!.notes}</Line></>:null}</Card>:null}
+      {!tech?<Card title="Payment records"><Line>{customer.paymentStatus}</Line>{customer.payments.map(payment=><Line key={payment.id}>PKR {payment.amount} · {payment.method} · {new Date(payment.recordedAt).toLocaleString()}</Line>)}{paymentBalance(customer)?<Line>Approved total: PKR {paymentBalance(customer)!.total} · Recorded: {paymentBalance(customer)!.paid} · Balance: {paymentBalance(customer)!.balance}</Line>:<Line>No approved quotation balance.</Line>}<Line>These are recorded payments. Payments are arranged outside this app.</Line></Card>:null}
+      {record.workNotes?.length?<Card title="Work notes">{record.workNotes.map(n=><Line key={n.id}>{n.note} · {n.authorRole} · {new Date(n.createdAt).toLocaleString()}</Line>)}</Card>:null}
+      {record.completionReport?<Card title="Submitted work report"><Line>{record.completionReport.summary}</Line>{record.completionReport.checklist.map((item,i)=><Line key={i}>{item.done?'✓':'○'} {item.label}</Line>)}<Line>{record.status==='completed'?'Completion confirmed':'Submission is not final customer-confirmed completion.'}</Line></Card>:null}
+      {!tech?<><Card title="Status timeline">{customer.timeline.map(event=><Line key={event.id}>{event.toStatus??event.event} · {event.note} · {new Date(event.at).toLocaleString()}</Line>)}</Card><Card title="Feedback & complaints">{customer.feedback?<Line>Rating {customer.feedback.rating}/5 · {customer.feedback.comment}</Line>:null}{customer.complaints.map(c=><Line key={c.id}>{c.subject} · {c.description} · {c.status} · {c.resolutionNote}</Line>)}</Card></>:null}
+      <Feedback {...action}/>
+      {tech?<>
+        {job.actions?.canAccept?<Button label="Accept assignment" disabled={disabled} onPress={()=>void send('accept',undefined)}/>:null}
+        {job.actions?.canReject?<><Field label="Rejection reason" value={reason} maxLength={1000} onChangeText={setReason}/><Button label="Reject assignment" disabled={disabled} onPress={()=>{if(reason.trim().length<5){action.setError('Enter a reason of at least five characters.');return;}confirm('Reject this job?','Operations will arrange reassignment.',()=>void send('reject',{reason:reason.trim()}));}}/></>:null}
+        {job.actions?.canMarkOnTheWay?<Button label="On the way" disabled={disabled} onPress={()=>void send('status',{status:'on_the_way'})}/>:null}
+        {job.actions?.canStartWork?<Button label="Start work" disabled={disabled} onPress={()=>void send('status',{status:'in_progress'})}/>:null}
+        {job.actions?.canAddNotes?<><Field label="Work note" value={note} maxLength={2000} multilineRows={3} onChangeText={setNote}/><Button label="Add work note" disabled={disabled} onPress={()=>{if(note.trim().length<2){action.setError('Enter a note of at least two characters.');return;}void action.run(`request:${id}`,signal=>postCare(path+'/notes',{note:note.trim()},signal),()=>setNote(''));}}/></>:null}
+        {job.actions?.canSubmitCompletion?<Card title="Submit work for customer confirmation"><Line>An after-work photo is required. Before-work photos are supported; the server does not require one.</Line>{checks.map((item,index)=><View key={item.label}><Line>{item.label}</Line><Switch value={item.done} disabled={disabled} onValueChange={done=>setChecks(p=>p.map((v,i)=>i===index?{...v,done}:v))}/></View>)}<Field label="Work summary" value={summary} maxLength={2000} multilineRows={4} onChangeText={setSummary}/><Button label="Submit for customer confirmation" disabled={disabled} onPress={()=>{if(checks.some(item=>!item.done)||!job.images?.some(image=>image.kind==='after')){action.setError('Complete every checklist item and upload an after-work photo.');return;}confirm('Submit completed work?','The customer must still confirm completion.',()=>void send('complete',{checklist:checks,summary:summary.trim()||undefined}));}}/></Card>:null}
+      </>:<>
+        {customer.actions.canCancel?<><Field label="Cancellation reason (optional)" value={reason} maxLength={1000} onChangeText={setReason}/><Button label="Cancel request" variant="outline" disabled={disabled} onPress={()=>confirm('Cancel maintenance request?','The assigned visit will be withdrawn.',()=>void send('cancel',{reason:reason.trim()||undefined}))}/></>:null}
+        {customer.actions.canRespondToQuotation?<><Field label="Quotation response note (optional)" value={note} maxLength={1000} onChangeText={setNote}/>{(['approve','reject'] as const).map(decision=><Button key={decision} label={decision==='approve'?'Approve quotation':'Reject quotation'} disabled={disabled} onPress={()=>confirm(`${decision==='approve'?'Approve':'Reject'} quotation?`,`Quotation version ${customer.quotation?.version}, PKR ${customer.quotation?.total}.`,()=>void send('quotation/respond',{decision,note:note.trim()||undefined}))}/>)}</>:null}
+        {customer.actions.canConfirmCompletion?<Button label="Confirm completed work" disabled={disabled} onPress={()=>confirm('Confirm work completion?','This marks the request finally completed.',()=>void send('confirm-completion',undefined))}/>:null}
+        {customer.actions.canSubmitFeedback?<><Choice label="Rating" value={rating} values={['1','2','3','4','5']} onChange={setRating}/><Field label="Feedback (optional)" value={comment} maxLength={1500} multilineRows={3} onChangeText={setComment}/><Button label="Submit feedback once" disabled={disabled} onPress={()=>confirm('Submit feedback?','One feedback submission is supported per completed request.',()=>void send('feedback',{rating:Number(rating),comment:comment.trim()||undefined}))}/></>:null}
+        {customer.actions.canRaiseComplaint?<><Field label="Complaint subject" value={subject} maxLength={160} onChangeText={setSubject}/><Field label="Complaint details" value={complaint} maxLength={2000} multilineRows={4} onChangeText={setComplaint}/><Button label="Raise complaint" disabled={disabled} onPress={()=>{if(subject.trim().length<3||complaint.trim().length<10){action.setError('Subject needs at least three characters and details at least ten.');return;}confirm('Raise complaint?','Completed or awaiting-confirmation work moves to dispute review.',()=>void send('complaints',{subject:subject.trim(),description:complaint.trim()}));}}/></>:null}
+      </>}
+      </>}
+    </>;
+  }}</Result></Card>;
+}

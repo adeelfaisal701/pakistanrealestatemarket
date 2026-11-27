@@ -57,7 +57,7 @@ export function OpsDispatch() {
   const replacing = Boolean(selected?.technician);
 
   useEffect(() => {
-    if (!selected || selected.status === "pending") {
+    if (!selected || selected.status === "pending" || selected.quotationStatus !== "approved") {
       setEligible(null);
       return;
     }
@@ -94,7 +94,7 @@ export function OpsDispatch() {
 
   return (
     <div>
-      <OpsPageHeader title="Dispatch" description="Review incoming requests, compare eligible technicians and assign visits. Customers never choose technicians." />
+      <OpsPageHeader title="Dispatch" description="Review incoming requests, compare eligible technicians and send job offers. Customers never choose technicians." />
       {notice && <div className="mb-4"><SuccessBanner message={notice} dark /></div>}
       {list.error && <div className="mb-4"><ErrorBanner message={list.error} onRetry={list.reload} dark /></div>}
 
@@ -157,7 +157,7 @@ export function OpsDispatch() {
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link href={`/care-ops/requests/${selected.id}`} className="inline-flex min-h-9 items-center rounded-lg border border-white/10 px-3 text-xs font-semibold text-slate-200 hover:bg-white/5">Open full request</Link>
-                  {selected.technician && <span className="inline-flex min-h-9 items-center rounded-lg bg-amber-500/10 px-3 text-xs font-semibold text-amber-200">Current: {selected.technician.name}</span>}
+                  {selected.technician && <span className="inline-flex min-h-9 items-center rounded-lg bg-amber-500/10 px-3 text-xs font-semibold text-amber-200">{selected.offerStatus === "offer_pending" ? "Offer pending" : "Assigned"}: {selected.technician.name}</span>}
                 </div>
               </div>
 
@@ -168,6 +168,12 @@ export function OpsDispatch() {
                   <h3 className="text-sm font-bold text-white">Review before dispatch</h3>
                   <p className="mt-1 text-sm text-slate-400">Check the request details and photos, then move it under review to unlock technician assignment.</p>
                   <button type="button" onClick={() => { setError(null); setConfirm("review"); }} className="mt-4 min-h-11 rounded-xl bg-care-600 px-4 text-sm font-bold text-white hover:bg-care-700">Move to under review</button>
+                </div>
+              ) : selected.quotationStatus !== "approved" ? (
+                <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-5">
+                  <h3 className="text-sm font-bold text-amber-100">Approved quotation required</h3>
+                  <p className="mt-1 text-sm text-amber-200/80">The customer must approve the quotation before Ghar Safar can send a technician job offer.</p>
+                  <Link href={`/care-ops/requests/${selected.id}`} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-care-600 px-4 text-sm font-bold text-white hover:bg-care-700">Open full request</Link>
                 </div>
               ) : (
                 <form
@@ -182,7 +188,7 @@ export function OpsDispatch() {
                 >
                   <fieldset className="rounded-2xl border border-white/5 bg-[#0e1b33] p-4">
                     <legend className="float-left mb-1 w-full text-sm font-bold text-white">Eligible technicians</legend>
-                    <p className="clear-both mb-3 text-xs text-slate-500">Active, available and registered for {selected.categoryLabel}. Area matches first, then lightest workload.</p>
+                    <p className="clear-both mb-3 text-xs text-slate-500">Active, available and registered for {selected.categoryLabel}, with coverage for this service area.</p>
                     {eligibleError && <ErrorBanner message={eligibleError} dark />}
                     {eligible === null && !eligibleError ? (
                       <LoadingState label="Finding technicians…" dark />
@@ -225,7 +231,7 @@ export function OpsDispatch() {
 
                   <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 border-t border-white/10 bg-[#08111f]/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
                     <button type="submit" disabled={busy || !eligible?.length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-care-600 px-5 text-sm font-bold text-white hover:bg-care-700 disabled:opacity-50 sm:w-auto">
-                      <UserCog className="h-4 w-4" />{replacing ? "Reassign technician" : "Assign technician"}
+                      <UserCog className="h-4 w-4" />{replacing ? "Send replacement offer" : "Send job offer"}
                     </button>
                   </div>
                 </form>
@@ -242,9 +248,9 @@ export function OpsDispatch() {
       )}
       {confirm === "assign" && selected && (
         <ConfirmDialog dark
-          title={replacing ? "Reassign this job?" : "Assign technician?"}
+          title={replacing ? "Send a replacement offer?" : "Send this job offer?"}
           description={`${chosen?.name ?? "The technician"} will be asked to accept the visit on ${formatDate(new Date(form.scheduledVisitAt).toISOString(), true)}.`}
-          confirmLabel={replacing ? "Reassign" : "Assign"}
+          confirmLabel={replacing ? "Send replacement offer" : "Send job offer"}
           reasonLabel={replacing ? "Reason for reassignment" : undefined}
           reasonRequired={replacing}
           busy={busy}
@@ -255,7 +261,7 @@ export function OpsDispatch() {
             scheduledVisitAt: new Date(form.scheduledVisitAt).toISOString(),
             notes: form.notes.trim() || undefined,
             reason: reason || undefined,
-          }), replacing ? "Job reassigned." : "Technician assigned. Awaiting their acceptance.")}
+          }), replacing ? "Replacement job offer sent." : "Job offer sent. Awaiting technician acceptance.")}
         />
       )}
     </div>

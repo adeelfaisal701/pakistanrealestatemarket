@@ -28,6 +28,16 @@ function getPropertyLocationEncryptionKey(): string | undefined {
   return key;
 }
 
+function getTrustedProxyHops(): number {
+  const raw = process.env.TRUSTED_PROXY_HOPS?.trim();
+  if (!raw) return 0;
+  const hops = Number(raw);
+  if (!Number.isInteger(hops) || hops < 0 || hops > 3) {
+    throw new Error('TRUSTED_PROXY_HOPS must be an integer between 0 and 3.');
+  }
+  return hops;
+}
+
 /**
  * Reads JWT_SECRET and fails fast at startup if it is missing, too short or
  * still a placeholder. There is intentionally NO default value: a hard-coded
@@ -116,13 +126,17 @@ export default () => {
   return {
     port: parseInt(process.env.PORT, 10) || 5000,
     nodeEnv: process.env.NODE_ENV,
+    trustedProxyHops: getTrustedProxyHops(),
+    enableHsts:
+      process.env.NODE_ENV === 'production' &&
+      process.env.ENABLE_HSTS?.trim().toLowerCase() === 'true',
     appName: process.env.APP_NAME || 'Pakistan Real Estate & Agent CRM API',
     database: {
       uri: requireMongoUri(),
     },
     jwt: {
       secret: requireJwtSecret(),
-      expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+      expiresIn: process.env.JWT_EXPIRES_IN || '1h',
     },
     cors: {
       origin: corsPolicy.allowedOrigins.join(','),

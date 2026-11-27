@@ -23,6 +23,8 @@ import { PropertyLocationShare, PropertyLocationShareSchema } from '../modules/p
 import { Property, PropertySchema } from '../modules/properties/schemas/property.schema';
 import { ClientRequirement, ClientRequirementSchema } from '../modules/requirements/schemas/client-requirement.schema';
 import { RequirementOffer, RequirementOfferSchema } from '../modules/requirements/schemas/requirement-offer.schema';
+import { RequirementConversation, RequirementConversationSchema } from '../modules/requirements/schemas/requirement-conversation.schema';
+import { RequirementMessage, RequirementMessageSchema } from '../modules/requirements/schemas/requirement-message.schema';
 import { User, UserSchema } from '../modules/users/schemas/user.schema';
 import { Agency, AgencySchema } from '../modules/agencies/schemas/agency.schema';
 import {
@@ -42,9 +44,15 @@ import {
   UserNotificationSchema,
 } from '../modules/notifications/schemas/user-notification.schema';
 import { PromoCampaign, PromoCampaignSchema } from '../modules/promotions/schemas/promo-campaign.schema';
+import { PushInstallation, PushInstallationSchema } from '../modules/notifications/schemas/push-installation.schema';
+import { PushDelivery, PushDeliverySchema } from '../modules/notifications/schemas/push-delivery.schema';
 import { PromoDailyStat, PromoDailyStatSchema } from '../modules/promotions/schemas/promo-daily-stat.schema';
 import { PromoEventDedup, PromoEventDedupSchema } from '../modules/promotions/schemas/promo-event-dedup.schema';
 import { PromoSettings, PromoSettingsSchema } from '../modules/promotions/schemas/promo-settings.schema';
+import {
+  RateLimitBucket,
+  RateLimitBucketSchema,
+} from '../modules/auth/schemas/rate-limit-bucket.schema';
 
 export const APPROVED_INDEX_SCHEMAS = [
   { modelName: AdminActivity.name, schema: AdminActivitySchema, purpose: 'admin activity filtering by actor/action/entity and reverse-chronological audit listing' },
@@ -64,12 +72,17 @@ export const APPROVED_INDEX_SCHEMAS = [
   { modelName: Property.name, schema: PropertySchema, purpose: 'property listing filters, manager ownership queries, and admin moderation' },
   { modelName: ClientRequirement.name, schema: ClientRequirementSchema, purpose: 'buyer requirement lists and status/purpose matching queries' },
   { modelName: RequirementOffer.name, schema: RequirementOfferSchema, purpose: 'one offer per agent/requirement and agent offer lists' },
+  { modelName: RequirementConversation.name, schema: RequirementConversationSchema, purpose: 'requirement conversation uniqueness and participant inboxes' },
+  { modelName: RequirementMessage.name, schema: RequirementMessageSchema, purpose: 'requirement message timelines and idempotent sends' },
   { modelName: User.name, schema: UserSchema, purpose: 'unique normalized email authentication and agent/account-status filtering' },
+  { modelName: RateLimitBucket.name, schema: RateLimitBucketSchema, purpose: 'atomic distributed security limits with automatic expiry' },
   { modelName: Agency.name, schema: AgencySchema, purpose: 'unique normalized agency profile lookup' },
   { modelName: DevelopmentProject.name, schema: DevelopmentProjectSchema, purpose: 'unique project slug lookup and ordered published/featured project queries' },
   { modelName: MaintenanceRequest.name, schema: MaintenanceRequestSchema, purpose: 'unique maintenance reference, customer/technician job lists, and admin status/complaint filtering' },
   { modelName: TechnicianProfile.name, schema: TechnicianProfileSchema, purpose: 'one technician profile per user and active/available/category dispatch lookup' },
   { modelName: UserNotification.name, schema: UserNotificationSchema, purpose: 'per-user notification inbox ordering and event deduplication' },
+  { modelName: PushInstallation.name, schema: PushInstallationSchema, purpose: 'unique installation tokens and active installations scoped to their owner' },
+  { modelName: PushDelivery.name, schema: PushDeliverySchema, purpose: 'per-notification device delivery deduplication, receipt polling, and expiration' },
   { modelName: PromoCampaign.name, schema: PromoCampaignSchema, purpose: 'serving active sponsored campaigns by placement and schedule, admin list ordering' },
   { modelName: PromoDailyStat.name, schema: PromoDailyStatSchema, purpose: 'one counter row per campaign/day/placement/device and date-range analytics' },
   { modelName: PromoEventDedup.name, schema: PromoEventDedupSchema, purpose: 'unique sponsored-event dedup keys with automatic expiry' },

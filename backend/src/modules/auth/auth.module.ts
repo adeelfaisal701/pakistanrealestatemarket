@@ -9,17 +9,25 @@ import { UsersModule } from '../users/users.module';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { AuthRateLimitService } from './auth-rate-limit.service';
 import { AuthRateLimitGuard } from './auth-rate-limit.guard';
+import { MongooseModule } from '@nestjs/mongoose';
+import {
+  RateLimitBucket,
+  RateLimitBucketSchema,
+} from './schemas/rate-limit-bucket.schema';
 
 @Module({
   imports: [
     UsersModule,
+    MongooseModule.forFeature([
+      { name: RateLimitBucket.name, schema: RateLimitBucketSchema },
+    ]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
         secret: configService.getOrThrow<string>('jwt.secret'),
         signOptions: {
-          expiresIn: configService.get<SignOptions['expiresIn']>('jwt.expiresIn') || '7d',
+          expiresIn: configService.get<SignOptions['expiresIn']>('jwt.expiresIn') || '1h',
         },
       }),
       inject: [ConfigService],
@@ -32,6 +40,6 @@ import { AuthRateLimitGuard } from './auth-rate-limit.guard';
     AuthRateLimitService,
     AuthRateLimitGuard,
   ],
-  exports: [AuthService, JwtModule, PassportModule],
+  exports: [AuthService, AuthRateLimitService, JwtModule, PassportModule],
 })
 export class AuthModule {}

@@ -233,6 +233,24 @@ export function categoryLabel(key: string): string {
   return MAINTENANCE_CATEGORIES.find((category) => category.key === key)?.label ?? key;
 }
 
+function normalizeServiceLocation(value: string | undefined): string {
+  return (value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/** Empty service areas mean city-wide coverage. Explicit areas must match the request area. */
+export function technicianCoversLocation(
+  profile: { city?: string; serviceAreas?: string[] },
+  request: { city?: string; area?: string },
+): boolean {
+  const profileCity = normalizeServiceLocation(profile.city);
+  const requestCity = normalizeServiceLocation(request.city);
+  if (profileCity && requestCity && profileCity !== requestCity) return false;
+  const areas = (profile.serviceAreas ?? []).map(normalizeServiceLocation).filter(Boolean);
+  if (!areas.length) return true;
+  const requestArea = normalizeServiceLocation(request.area);
+  return Boolean(requestArea) && areas.some((area) => area.includes(requestArea) || requestArea.includes(area));
+}
+
 export const DEFAULT_COMPLETION_CHECKLIST = [
   'Problem resolved and tested',
   'Work area cleaned',
@@ -259,12 +277,24 @@ export enum QuotationStatus {
 }
 
 export enum AssignmentStatus {
+  OFFER_PENDING = 'offer_pending',
   PENDING = 'pending',
   ACCEPTED = 'accepted',
   REJECTED = 'rejected',
+  CANCELLED = 'cancelled',
   WITHDRAWN = 'withdrawn',
   COMPLETED = 'completed',
 }
+
+export const PENDING_ASSIGNMENT_STATUSES: AssignmentStatus[] = [
+  AssignmentStatus.OFFER_PENDING,
+  AssignmentStatus.PENDING,
+];
+
+export const CANCELLED_ASSIGNMENT_STATUSES: AssignmentStatus[] = [
+  AssignmentStatus.CANCELLED,
+  AssignmentStatus.WITHDRAWN,
+];
 
 export enum ComplaintStatus {
   OPEN = 'open',

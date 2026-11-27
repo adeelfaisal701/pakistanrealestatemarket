@@ -538,18 +538,18 @@ test('valid visitor messages are persisted in the session-owned conversation', a
   assert.equal(createdMessages[0].senderType, 'visitor');
 });
 
-test('visitor message limits apply per visitor, IP, property, and chat', () => {
+test('visitor message limits apply per visitor, IP, property, and chat', async () => {
   const rateLimits = new AuthRateLimitService();
   for (let index = 0; index < 20; index += 1) {
-    rateLimits.consume(
+    await rateLimits.consume(
       'visitor-message',
       '192.0.2.40',
       'visitor-a',
       ['property-a', 'property-a:chat-a'],
     );
   }
-  assert.throws(
-    () =>
+  await assert.rejects(
+    async () =>
       rateLimits.consume(
         'visitor-message',
         '192.0.2.41',
@@ -562,15 +562,15 @@ test('visitor message limits apply per visitor, IP, property, and chat', () => {
 
   const propertyLimits = new AuthRateLimitService();
   for (let index = 0; index < 100; index += 1) {
-    propertyLimits.consume(
+    await propertyLimits.consume(
       'visitor-message',
       `192.0.2.${index}`,
       `visitor-${index}`,
       ['property-a', `property-a:chat-${index}`],
     );
   }
-  assert.throws(
-    () =>
+  await assert.rejects(
+    async () =>
       propertyLimits.consume(
         'visitor-message',
         '192.0.3.1',
@@ -583,15 +583,15 @@ test('visitor message limits apply per visitor, IP, property, and chat', () => {
 
   const ipLimits = new AuthRateLimitService();
   for (let index = 0; index < 120; index += 1) {
-    ipLimits.consume(
+    await ipLimits.consume(
       'visitor-message',
       '192.0.2.50',
       `visitor-${index}`,
       [`property-${index}`, `property-${index}:chat-${index}`],
     );
   }
-  assert.throws(
-    () =>
+  await assert.rejects(
+    async () =>
       ipLimits.consume(
         'visitor-message',
         '192.0.2.50',

@@ -1,0 +1,4 @@
+﻿{
+  "mobile-test-apk": "http://10.1.1.77:5000/api/v1",
+  "mobile-test-phone": "http://192.168.43.8:5000/api/v1"
+}

@@ -319,7 +319,7 @@ export function AddPropertyForm({ onPropertyAdded, propertyId }: AddPropertyForm
     return (
       <div role="alert" className="space-y-4 rounded-xl border border-red-300 bg-red-50 p-5 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
         <p>{loadError}</p>
-        <Link href="/agent/listings" className="inline-flex min-h-11 items-center font-semibold underline">
+        <Link href="/agent/ads" className="inline-flex min-h-11 items-center font-semibold underline">
           Return to my listings
         </Link>
       </div>
@@ -347,7 +347,7 @@ export function AddPropertyForm({ onPropertyAdded, propertyId }: AddPropertyForm
             <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
               {submittedProperty.status === "Pending Review" || submittedProperty.status === "Active"
                 ? propertyId ? "Listing Updated Successfully" : "Submitted for Review"
-                : propertyId ? "Listing Updated Successfully" : "Added to My Listings"}
+                : propertyId ? "Listing Updated Successfully" : "Added to My Ads"}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500">
               {submittedProperty.status === "Pending Review" || submittedProperty.status === "Active"
@@ -398,9 +398,9 @@ export function AddPropertyForm({ onPropertyAdded, propertyId }: AddPropertyForm
                 <span>Add Another Listing</span>
               </Button>
             )}
-            <Link href="/agent/listings" className="w-full sm:w-auto">
+            <Link href="/agent/ads" className="w-full sm:w-auto">
               <Button size="md" className="w-full bg-emerald-600 hover:bg-emerald-700 text-white min-h-[46px] font-bold">
-                <span>View My Listings</span>
+                <span>View My Ads</span>
                 <ArrowRight className="h-4 w-4 ml-2 flex-shrink-0" />
               </Button>
             </Link>
@@ -679,7 +679,7 @@ export function AddPropertyForm({ onPropertyAdded, propertyId }: AddPropertyForm
 
           {/* Submission actions */}
           <div className="flex flex-col sm:flex-row items-center justify-end gap-3 pt-2">
-            <Link href={propertyId ? "/agent/listings" : "/agent"} className="w-full sm:w-auto order-2 sm:order-1">
+            <Link href={propertyId ? "/agent/ads" : "/agent"} className="w-full sm:w-auto order-2 sm:order-1">
               <Button type="button" variant="outline" size="lg" className="w-full sm:w-auto min-h-[48px]">
                 Cancel
               </Button>

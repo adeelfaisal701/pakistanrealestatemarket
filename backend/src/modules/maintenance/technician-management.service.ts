@@ -28,11 +28,13 @@ import {
 } from './dto/maintenance.dto';
 import {
   AssignmentStatus,
+  CANCELLED_ASSIGNMENT_STATUSES,
   MaintenanceStatus,
   STATUS_LABELS,
   TECHNICIAN_ACTIVE_JOB_STATUSES,
   TechnicianAvailability,
   categoryLabel,
+  technicianCoversLocation,
 } from './maintenance.constants';
 import {
   MaintenanceRequest,
@@ -137,6 +139,7 @@ export class TechnicianManagementService {
     return decorated
       .filter((technician) => technician.accountStatus === UserAccountStatus.ACTIVE)
       .filter((technician) => String(technician.id) !== String(request.technicianId ?? ''))
+      .filter((technician) => technicianCoversLocation(technician, request.address ?? {}))
       .map((technician) => ({
         ...technician,
         areaMatch:
@@ -239,7 +242,7 @@ export class TechnicianManagementService {
         totalAssignments: allAssignments.length,
         accepted: allAssignments.filter((item) =>
           [AssignmentStatus.ACCEPTED, AssignmentStatus.COMPLETED].includes(item.status) ||
-          (item.status === AssignmentStatus.WITHDRAWN && Boolean(item.respondedAt)),
+          (CANCELLED_ASSIGNMENT_STATUSES.includes(item.status) && Boolean(item.respondedAt)),
         ).length,
         rejected: allAssignments.filter((item) => item.status === AssignmentStatus.REJECTED).length,
         completed: allAssignments.filter((item) => item.status === AssignmentStatus.COMPLETED).length,
@@ -315,6 +318,7 @@ export class TechnicianManagementService {
             accountStatusChangedAt: new Date(),
             accountStatusChangedBy: new Types.ObjectId(adminId),
           },
+          $inc: { sessionVersion: 1 },
         },
       )
       .exec();

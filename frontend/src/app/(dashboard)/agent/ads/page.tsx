@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import AgentListingInventory from "@/components/crm/AgentListingInventory";
 import { Megaphone, Pause, Play, Plus, StopCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GHOST_BTN, PANEL, PRIMARY_BTN } from "@/lib/agent-ui";
@@ -75,6 +76,43 @@ function formatPrice(price: number): string {
 }
 
 export default function MyAdsPage() {
+  const [section, setSection] = useState<"inventory" | "advertisements">("inventory");
+
+  useEffect(() => {
+    if (window.location.hash.startsWith("#advertisement-")) setSection("advertisements");
+  }, []);
+
+  function showInventory() {
+    if (window.location.hash.startsWith("#advertisement-")) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    setSection("inventory");
+  }
+
+  function showAdvertisement(id?: string) {
+    if (id) window.history.replaceState(null, "", `#advertisement-${encodeURIComponent(id)}`);
+    setSection("advertisements");
+  }
+
+  return (
+    <DarkCanvas>
+      <div className="space-y-6">
+        <PageHeader title="My Ads" subtitle="Manage your properties and advertisements." />
+        <div className="flex flex-wrap gap-2" role="group" aria-label="My Ads section">
+          <button type="button" aria-pressed={section === "inventory"} className={section === "inventory" ? PRIMARY_BTN : GHOST_BTN} onClick={showInventory}>
+            Inventory
+          </button>
+          <button type="button" aria-pressed={section === "advertisements"} className={section === "advertisements" ? PRIMARY_BTN : GHOST_BTN} onClick={() => showAdvertisement()}>
+            Advertisements
+          </button>
+        </div>
+        {section === "inventory" ? <AgentListingInventory onShowAdvertisement={showAdvertisement} /> : <AgentAdvertisements onShowInventory={showInventory} />}
+      </div>
+    </DarkCanvas>
+  );
+}
+
+function AgentAdvertisements({ onShowInventory }: { onShowInventory: () => void }) {
   const [ads, setAds] = useState<AgentAdvertisement[]>([]);
   const [metrics, setMetrics] = useState<Map<string, PropertyAnalytics>>(new Map());
   const [range, setRange] = useState<AdRange>("7d");
@@ -155,9 +193,8 @@ export default function MyAdsPage() {
   };
 
   return (
-    <DarkCanvas>
       <div className="space-y-6">
-        <PageHeader title="My Ads" subtitle="Advertisements submitted for moderation or publishing.">
+        <PageHeader title="Advertisements" subtitle="Advertisements submitted for moderation or publishing.">
           <RangeSelect value={range} onChange={setRange} />
           <Link href="/agent/add-property" className={PRIMARY_BTN}>
             <Plus className="h-4 w-4" />
@@ -200,7 +237,7 @@ export default function MyAdsPage() {
               {ads.length === 0 ? "You don't have any advertisements yet." : `No ${LABELS[filter as AdvertisementStatus]?.toLowerCase() ?? filter} advertisements.`}
             </p>
             {ads.length === 0 && (
-              <Link href="/agent/listings" className={PRIMARY_BTN}>Choose a listing to send live</Link>
+              <button type="button" onClick={onShowInventory} className={PRIMARY_BTN}>Choose a listing to send live</button>
             )}
           </div>
         ) : (
@@ -300,6 +337,5 @@ export default function MyAdsPage() {
           </ul>
         )}
       </div>
-    </DarkCanvas>
   );
 }

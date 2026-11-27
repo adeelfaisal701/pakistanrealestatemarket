@@ -108,24 +108,26 @@ if (process.env.NODE_ENV === "production") {
   }
 
   if (
-    !adminHostname ||
+    adminHostname && (
     adminHostname.includes(":") ||
     adminHostname.includes("/") ||
-    adminHostname.includes("@")
+    adminHostname.includes("@"))
   ) {
     throw new Error("NEXT_PUBLIC_ADMIN_HOSTNAME must be the production admin hostname only.");
   }
-  let parsedAdminHost: URL;
-  try {
-    parsedAdminHost = new URL(`https://${adminHostname}`);
-  } catch {
-    throw new Error("NEXT_PUBLIC_ADMIN_HOSTNAME must be a valid production hostname.");
-  }
-  if (
-    parsedAdminHost.hostname.toLowerCase() !== adminHostname.toLowerCase() ||
-    isLocalHostname(parsedAdminHost.hostname)
-  ) {
-    throw new Error("NEXT_PUBLIC_ADMIN_HOSTNAME must not be a loopback hostname.");
+  if (adminHostname) {
+    let parsedAdminHost: URL;
+    try {
+      parsedAdminHost = new URL(`https://${adminHostname}`);
+    } catch {
+      throw new Error("NEXT_PUBLIC_ADMIN_HOSTNAME must be a valid production hostname.");
+    }
+    if (
+      parsedAdminHost.hostname.toLowerCase() !== adminHostname.toLowerCase() ||
+      isLocalHostname(parsedAdminHost.hostname)
+    ) {
+      throw new Error("NEXT_PUBLIC_ADMIN_HOSTNAME must not be a loopback hostname.");
+    }
   }
 }
 

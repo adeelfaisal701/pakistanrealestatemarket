@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { requestCorrelationId, safeRequestPath } from '../http/safe-request-metadata';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -16,6 +17,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
+    const path = safeRequestPath(request);
+    const requestId = requestCorrelationId(request, response);
 
     const isHttpException = exception instanceof HttpException;
     const mappedStatus = this.mapKnownError(exception);
@@ -47,7 +50,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     this.logger.error(
-      `[${request.method}] ${request.url} - Status: ${status} - Error: ${
+      `[${requestId}] [${request.method}] ${path} - Status: ${status} - Error: ${
         exception instanceof Error ? exception.message : String(message)
       }`,
       exception instanceof Error ? exception.stack : undefined,
@@ -57,7 +60,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       success: false,
       statusCode: status,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path,
+      requestId,
       message,
       ...(errors ? { errors } : {}),
     });

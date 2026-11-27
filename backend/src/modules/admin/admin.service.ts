@@ -585,6 +585,7 @@ export class AdminService {
     buyer.accountStatusReason = body.reason.trim();
     buyer.accountStatusChangedAt = new Date();
     buyer.accountStatusChangedBy = new Types.ObjectId(adminId);
+    buyer.sessionVersion = (buyer.sessionVersion ?? 0) + 1;
     await buyer.save();
     await this.logAction({
       adminId,
@@ -956,6 +957,7 @@ export class AdminService {
     user.accountStatusReason = body.reason?.trim();
     user.accountStatusChangedAt = new Date();
     user.accountStatusChangedBy = new Types.ObjectId(adminId) as never;
+    user.sessionVersion = (user.sessionVersion ?? 0) + 1;
     await user.save();
     let pausedAdvertisements = 0;
     if (

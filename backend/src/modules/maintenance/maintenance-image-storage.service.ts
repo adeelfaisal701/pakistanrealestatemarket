@@ -9,7 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'fs/promises';
 import { isAbsolute, join, resolve } from 'path';
-import sharp = require('sharp');
+const sharp = require('sharp');
 
 export interface UploadedMaintenanceImage {
   originalname: string;

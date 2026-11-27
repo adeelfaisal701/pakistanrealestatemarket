@@ -12,12 +12,14 @@ test("JWT authorization role is read from the current database user", async () =
   const strategy = createStrategy({
     email: "agent@example.test",
     role: "agent",
+    sessionVersion: 0,
   });
 
   const identity = await strategy.validate({
     sub: "test-user-id",
     email: "stale@example.test",
     role: "buyer",
+    sv: 0,
   });
 
   assert.equal(identity.role, "agent");
@@ -32,6 +34,7 @@ test("JWT validation rejects a token for a user that no longer exists", async ()
       sub: "deleted-user-id",
       email: "user@example.test",
       role: "agent",
+      sv: 0,
     }),
     { status: 401 },
   );

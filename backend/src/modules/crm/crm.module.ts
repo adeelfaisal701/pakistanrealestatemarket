@@ -27,10 +27,13 @@ import {
   VisitorChatSession,
   VisitorChatSessionSchema,
 } from './schemas/visitor-chat-session.schema';
-import { AuthRateLimitService } from '../auth/auth-rate-limit.service';
+import { AuthModule } from '../auth/auth.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
+    NotificationsModule,
+    AuthModule,
     MongooseModule.forFeature([
       { name: Lead.name, schema: LeadSchema },
       { name: PropertyConversation.name, schema: PropertyConversationSchema },
@@ -46,7 +49,7 @@ import { AuthRateLimitService } from '../auth/auth-rate-limit.service';
     ]),
   ],
   controllers: [CrmController, PropertyMessagingController],
-  providers: [CrmService, PropertyMessagingService, AuthRateLimitService],
+  providers: [CrmService, PropertyMessagingService],
   exports: [CrmService, PropertyMessagingService, MongooseModule],
 })
 export class CrmModule {}

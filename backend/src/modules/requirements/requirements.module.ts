@@ -22,6 +22,11 @@ import { AdminMutationRateLimitGuard } from '../admin/admin-mutation-rate-limit.
 import { AdminRequirementsController } from './admin-requirements.controller';
 import { AgentRequirementsController } from './agent-requirements.controller';
 import { BuyerRequirementsController } from './buyer-requirements.controller';
+import { MarketplaceRequirementsController } from './marketplace-requirements.controller';
+import { RequirementChatController } from './requirement-chat.controller';
+import { RequirementChatService } from './requirement-chat.service';
+import { RequirementConversation, RequirementConversationSchema } from './schemas/requirement-conversation.schema';
+import { RequirementMessage, RequirementMessageSchema } from './schemas/requirement-message.schema';
 import {
   ClientRequirement,
   ClientRequirementSchema,
@@ -31,14 +36,18 @@ import {
   RequirementOfferSchema,
 } from './schemas/requirement-offer.schema';
 import { RequirementsService } from './requirements.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { VerifiedAgentGuard } from './verified-agent.guard';
 
 @Module({
   imports: [
     CrmModule,
+    NotificationsModule,
     MongooseModule.forFeature([
       { name: ClientRequirement.name, schema: ClientRequirementSchema },
       { name: RequirementOffer.name, schema: RequirementOfferSchema },
+      { name: RequirementConversation.name, schema: RequirementConversationSchema },
+      { name: RequirementMessage.name, schema: RequirementMessageSchema },
       { name: User.name, schema: UserSchema },
       { name: Property.name, schema: PropertySchema },
       {
@@ -53,9 +62,12 @@ import { VerifiedAgentGuard } from './verified-agent.guard';
     BuyerRequirementsController,
     AgentRequirementsController,
     AdminRequirementsController,
+    MarketplaceRequirementsController,
+    RequirementChatController,
   ],
   providers: [
     RequirementsService,
+    RequirementChatService,
     VerifiedAgentGuard,
     AdminMutationRateLimitGuard,
   ],

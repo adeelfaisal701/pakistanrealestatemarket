@@ -21,7 +21,12 @@ export class AdminMutationRateLimitGuard implements CanActivate {
     }>();
     const identity = request.user?.id;
     if (!identity) return false;
-    const key = `${identity}:${request.method ?? ''}:${request.route?.path ?? ''}`;
+    // Both technician API paths share the existing mutation quota.
+    const route = (request.route?.path ?? '').replace(
+      /^(\/api\/v1\/)care-ops\/technicians(?=\/|$)/,
+      '$1admin/maintenance/technicians',
+    );
+    const key = `${identity}:${request.method ?? ''}:${route}`;
     const now = Date.now();
     const current = this.requests.get(key);
     if (!current || now - current.startedAt >= WINDOW_MS) {

@@ -3,12 +3,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import {
   UserNotification,
-  UserNotificationDocument,
 } from './schemas/user-notification.schema';
 import {
   User,
   UserAccountStatus,
-  UserDocument,
   UserRole,
 } from '../users/schemas/user.schema';
 
@@ -19,6 +17,7 @@ export interface NotifyInput {
   link?: string;
   entityType?: string;
   entityId?: string;
+  pushJobSummary?: string;
   /** Unique per recipient; repeated notify calls with the same key are ignored. */
   dedupeKey: string;
 }
@@ -33,9 +32,9 @@ export class NotificationsService {
 
   constructor(
     @InjectModel(UserNotification.name)
-    private readonly notificationModel: Model<UserNotificationDocument>,
+    private readonly notificationModel: Model<UserNotification>,
     @InjectModel(User.name)
-    private readonly userModel: Model<UserDocument>,
+    private readonly userModel: Model<User>,
   ) {}
 
   async notifyUser(userId: string | Types.ObjectId, input: NotifyInput): Promise<void> {
@@ -53,6 +52,7 @@ export class NotificationsService {
               link: input.link,
               entityType: input.entityType,
               entityId: input.entityId,
+              pushJobSummary: input.pushJobSummary?.slice(0, 100),
               dedupeKey: input.dedupeKey.slice(0, 240),
               readAt: null,
               occurredAt: new Date(),

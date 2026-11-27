@@ -555,7 +555,7 @@ export function LiveAgentAnalytics() {
                   ))}
                 </div>
                 <Link
-                  href={topPropertyListing ? `/property/${encodeURIComponent(topPropertyListing._id)}` : "/agent/listings"}
+                  href={topPropertyListing ? `/property/${encodeURIComponent(topPropertyListing._id)}` : "/agent/ads"}
                   className="mt-4 inline-flex min-h-10 w-fit items-center justify-center gap-2 rounded-xl border border-emerald-500/50 px-4 text-sm font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/10 max-md:border-[#18844B] max-md:text-[#17643B] max-md:hover:bg-[#EFF8F2]"
                 >
                   View Property <ArrowRight className="h-3.5 w-3.5" />
@@ -570,7 +570,7 @@ export function LiveAgentAnalytics() {
             <h2 id="recent-listings-heading" className="text-sm font-bold text-[#101D32]">
               Recent Listings
             </h2>
-            <Link href="/agent/listings" className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-[#08783D]">
+            <Link href="/agent/ads" className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-[#08783D]">
               View All <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>

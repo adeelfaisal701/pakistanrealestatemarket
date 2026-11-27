@@ -120,6 +120,11 @@ export default function HeroSearch({ desktop = false }: { desktop?: boolean }) {
                 </button>
               ))}
             </div>
+            <nav aria-label="Marketplace purpose" className="mb-4 flex gap-2 overflow-x-auto">
+              <Link href="/properties?purpose=Sale" className="min-h-11 rounded-xl bg-slate-100 px-5 py-3 text-sm font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">Buy</Link>
+              <Link href="/properties?purpose=Rent" className="min-h-11 rounded-xl bg-slate-100 px-5 py-3 text-sm font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">Rent</Link>
+              <Link href="/requirements" className="min-h-11 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white">Requirements</Link>
+            </nav>
 
             {!filtersOpen ? (
               <button

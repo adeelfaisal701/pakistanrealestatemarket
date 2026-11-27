@@ -4,9 +4,11 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { HydratedDocument, Model, Types } from 'mongoose';
+import { MarketplaceNotificationAudience } from '../notifications/marketplace-notification-audience.service';
 import {
   BuyerNotification,
   BuyerNotificationType,
@@ -22,7 +24,7 @@ import {
   PropertyAdvertisement,
   PropertyAdvertisementStatus,
 } from '../properties/schemas/property-advertisement.schema';
-import { User, UserDocument, UserRole } from '../users/schemas/user.schema';
+import { User, UserAccountStatus, UserDocument, UserRole } from '../users/schemas/user.schema';
 import { PropertyMessagingService } from '../crm/property-messaging.service';
 import { CreateRequirementDto } from './dto/create-requirement.dto';
 import { CreateRequirementOfferDto } from './dto/create-requirement-offer.dto';
@@ -40,6 +42,29 @@ import {
 
 const publicPropertyFields =
   'title description price purpose propertyType areaSize areaUnit location.area location.city images inventoryStatus features.bedrooms features.bathrooms';
+
+const marketplaceRequirementFields =
+  '_id purpose propertyType location.city location.area minBudget maxBudget minArea maxArea areaUnit bedrooms bathrooms';
+const marketplacePageSize = 30;
+
+function toMarketplaceRequirement(requirement: ClientRequirement & { _id: Types.ObjectId }) {
+  const isLahore = requirement.location?.city?.trim().toLowerCase() === 'lahore';
+  const isBahriaTown = isLahore && requirement.location?.area?.toLowerCase().includes('bahria town');
+  return {
+    id: String(requirement._id),
+    purpose: requirement.purpose,
+    propertyType: requirement.propertyType,
+    city: isLahore ? 'Lahore' : undefined,
+    area: isBahriaTown ? 'Bahria Town' : undefined,
+    minBudget: requirement.minBudget,
+    maxBudget: requirement.maxBudget,
+    minArea: requirement.minArea,
+    maxArea: requirement.maxArea,
+    areaUnit: requirement.areaUnit,
+    bedrooms: requirement.bedrooms,
+    bathrooms: requirement.bathrooms,
+  };
+}
 
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -108,7 +133,56 @@ export class RequirementsService {
     @InjectModel(AdminActivity.name)
     private readonly activityModel: Model<AdminActivity>,
     private readonly messagingService: PropertyMessagingService,
+    @Optional() private readonly marketplaceNotifications?: MarketplaceNotificationAudience,
   ) {}
+
+  async listMarketplaceRequirements(cursor?: string) {
+    const rows = await this.requirementModel
+      .find({
+        status: ClientRequirementStatus.PUBLISHED,
+        ...(cursor ? { _id: { $lt: new Types.ObjectId(cursor) } } : {}),
+      })
+      .select(marketplaceRequirementFields)
+      .sort({ _id: -1 })
+      .limit(marketplacePageSize + 1)
+      .lean()
+      .exec();
+    const items = rows.slice(0, marketplacePageSize).map(toMarketplaceRequirement);
+    return {
+      items,
+      nextCursor: rows.length > marketplacePageSize ? items[items.length - 1].id : null,
+    };
+  }
+
+  async getMarketplaceRequirement(id: string) {
+    const requirement = await this.requirementModel
+      .findOne({ _id: new Types.ObjectId(id), status: ClientRequirementStatus.PUBLISHED })
+      .select(marketplaceRequirementFields)
+      .lean()
+      .exec();
+    if (!requirement) throw new NotFoundException('Requirement not found.');
+    return toMarketplaceRequirement(requirement);
+  }
+
+  async getMarketplaceRequirementContact(id: string) {
+    const requirement = await this.requirementModel
+      .findOne({ _id: new Types.ObjectId(id), status: ClientRequirementStatus.PUBLISHED })
+      .select('buyerId -_id')
+      .lean()
+      .exec();
+    if (!requirement) throw new NotFoundException('Requirement not found.');
+    if (!requirement.buyerId) return { phone: null };
+    const buyer = await this.userModel
+      .findOne({
+        _id: requirement.buyerId,
+        role: UserRole.BUYER,
+        accountStatus: { $in: [UserAccountStatus.ACTIVE, null] },
+      })
+      .select('phone -_id')
+      .lean()
+      .exec();
+    return { phone: buyer?.phone ?? null };
+  }
 
   async getBuyerRequirements(buyerId: string) {
     const requirements = await this.requirementModel
@@ -244,6 +318,7 @@ export class RequirementsService {
       { new: true },
     ).exec();
     if (!updated) throw new ConflictException('The requirement changed before this action could be applied.');
+    if (action === 'publish') await this.marketplaceNotifications?.requirement(requirementId, updated);
     if (action === 'close') await this.rejectPendingOffers(requirementId);
     return this.toBuyerRequirement(updated);
   }

@@ -444,6 +444,7 @@ export class BuyerService {
         message: notification.message,
         readAt: notification.readAt ?? null,
         createdAt: notification.occurredAt,
+        ...(notification.projectSlug ? { projectSlug: notification.projectSlug } : {}),
         propertyId: notification.propertyId
           ? String(notification.propertyId)
           : undefined,

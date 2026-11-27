@@ -49,6 +49,26 @@ export class PropertyAdvertisement {
 
   @Prop({ type: Date })
   publishedAt?: Date;
+
+  /** Server-owned listing validity boundary. Availability confirmations never change it. */
+  @Prop({ type: Date, index: true })
+  expiresAt?: Date;
+
+  @Prop({ type: Date })
+  lastAvailabilityConfirmedAt?: Date;
+
+  @Prop({ type: Types.ObjectId, ref: 'User' })
+  lastAvailabilityConfirmedBy?: Types.ObjectId;
+
+  @Prop({ type: Date, index: true })
+  nextAvailabilityConfirmationAt?: Date;
+
+  @Prop({ type: Date })
+  expiredAt?: Date;
+
+  /** Set only after expiry side effects have been reconciled. */
+  @Prop({ type: Date })
+  expiryProcessedAt?: Date;
 }
 
 export const PropertyAdvertisementSchema =
@@ -56,3 +76,6 @@ export const PropertyAdvertisementSchema =
 
 PropertyAdvertisementSchema.index({ propertyId: 1 }, { unique: true });
 PropertyAdvertisementSchema.index({ agentId: 1, status: 1, createdAt: -1 });
+PropertyAdvertisementSchema.index({ status: 1, expiresAt: 1 });
+PropertyAdvertisementSchema.index({ status: 1, nextAvailabilityConfirmationAt: 1 });
+PropertyAdvertisementSchema.index({ expiredAt: 1, expiryProcessedAt: 1 });

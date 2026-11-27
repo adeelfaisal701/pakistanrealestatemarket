@@ -17,6 +17,7 @@ import { PropertyImageStorageService } from '../properties/property-image-storag
 import { Property, PropertyDocument } from '../properties/schemas/property.schema';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { Agency, AgencyDocument } from '../agencies/schemas/agency.schema';
+import { MarketplaceNotificationAudience } from '../notifications/marketplace-notification-audience.service';
 
 @Injectable()
 export class ProjectsService {
@@ -33,6 +34,7 @@ export class ProjectsService {
     private readonly userModel?: Model<UserDocument>,
     @Optional() @InjectModel(Agency.name)
     private readonly agencyModel?: Model<AgencyDocument>,
+    @Optional() private readonly marketplaceNotifications?: MarketplaceNotificationAudience,
   ) {}
 
   async listAdmin() {
@@ -52,6 +54,7 @@ export class ProjectsService {
   async create(payload: ProjectPayloadDto) {
     try {
       const project = await this.projectModel.create(this.normalize(payload));
+      if (project.isPublished) await this.marketplaceNotifications?.project(String(project._id), project);
       return this.serialize(project);
     } catch (error) {
       if (this.isDuplicateKey(error)) {
@@ -77,6 +80,7 @@ export class ProjectsService {
       await this.removeUnreferencedMedia(
         previousMedia.filter((url) => !currentMedia.has(url)),
       );
+      if (!previous.isPublished && project.isPublished) await this.marketplaceNotifications?.project(id, project);
       return this.serialize(project);
     } catch (error) {
       if (this.isDuplicateKey(error)) {

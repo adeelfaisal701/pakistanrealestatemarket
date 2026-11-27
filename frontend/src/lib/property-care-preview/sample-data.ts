@@ -79,6 +79,15 @@ function event(
 }
 
 function base(id: string, status: MaintenanceStatus, overrides: Partial<MaintenanceListItem> = {}): MaintenanceListItem {
+  const offerStatus = status === "awaiting_technician_acceptance"
+    ? "offer_pending"
+    : ["accepted", "on_the_way", "in_progress", "awaiting_customer_confirmation", "disputed"].includes(status)
+      ? "accepted"
+      : status === "completed"
+        ? "completed"
+        : status === "rejected"
+          ? "rejected"
+          : "not_assigned";
   return {
     id,
     reference: `GS-MR-261112-${id.slice(-4).toUpperCase()}`,
@@ -94,6 +103,7 @@ function base(id: string, status: MaintenanceStatus, overrides: Partial<Maintena
     preferredTimeSlot: "morning",
     scheduledVisitAt: null,
     quotationStatus: null,
+    offerStatus,
     hasOpenComplaint: false,
     createdAt: at(-2 * DAY),
     updatedAt: at(-1 * HOUR),
@@ -155,7 +165,17 @@ function customerRequest(
   };
 }
 
-const TECH_VIEW = { name: "Imran Ali (sample)", phone: "03000000099" };
+const TECH_VIEW = {
+  id: "tech-1",
+  name: "Imran Ali (sample)",
+  phone: "03000000099",
+  avatarUrl: null,
+  verified: true,
+  skills: ["Geyser repair", "PPR fitting"],
+  services: ["Plumbing", "General Handyman"],
+  serviceAreas: ["Bahria Town", "DHA Phase 6"],
+  city: "Lahore",
+};
 
 export const CUSTOMER_REQUESTS: Record<string, CustomerMaintenanceRequest> = {
   "sample-review": customerRequest("sample-review", "under_review", {}),
@@ -203,7 +223,7 @@ export const CUSTOMER_REQUESTS: Record<string, CustomerMaintenanceRequest> = {
     title: "AC not cooling in master bedroom",
     category: "ac_repair",
     categoryLabel: "AC Repair & Maintenance",
-    technician: { name: "Usman Tariq (sample)", phone: "03000000099" },
+    technician: { ...TECH_VIEW, id: "tech-3", name: "Usman Tariq (sample)", skills: ["Inverter ACs"], services: ["AC Repair & Maintenance"] },
     scheduledVisitAt: at(-5 * DAY),
     quotation: { ...QUOTE("approved"), total: 7800, laborCharge: 3000, materialCharge: 4300, additionalCharges: [] },
     paymentStatus: "paid",
@@ -236,7 +256,8 @@ function technicianJob(id: string, status: MaintenanceStatus, extra: Partial<Tec
     statusLabel: OPS_STATUS_LABELS[status],
     updatedAt: at(-1 * HOUR),
     myAssignment: {
-      status: accepted ? "accepted" : "pending",
+      status: accepted ? "accepted" : "offer_pending",
+      offerStatus: accepted ? "accepted" : "offer_pending",
       assignedAt: at(-30 * HOUR),
       respondedAt: accepted ? at(-26 * HOUR) : null,
       scheduledVisitAt: at(20 * HOUR),
@@ -283,7 +304,7 @@ export const TECHNICIAN_JOBS: Record<string, TechnicianJob> = {
     status: null,
     statusLabel: "Reassigned / closed for you",
     title: "Geyser not heating",
-    myAssignment: { status: "rejected", assignedAt: at(-4 * DAY), respondedAt: at(-4 * DAY), scheduledVisitAt: null, dispatchNotes: null, rejectionReason: "Already booked for that slot", withdrawn: false },
+    myAssignment: { status: "rejected", offerStatus: "rejected", assignedAt: at(-4 * DAY), respondedAt: at(-4 * DAY), scheduledVisitAt: null, dispatchNotes: null, rejectionReason: "Already booked for that slot", withdrawn: false },
   },
 };
 
@@ -320,7 +341,7 @@ export const ADMIN_REQUEST: AdminMaintenanceRequest = {
   customer: { id: "cust-1", name: SAMPLE_CUSTOMER.name, phone: SAMPLE_CUSTOMER.phone, email: SAMPLE_CUSTOMER.email },
   technician: null,
   assignments: [
-    { id: "as1", technician: { id: "tech-2", name: "Bilal Ahmed (sample)", phone: "03000000099" }, assignedAt: at(-30 * HOUR), scheduledVisitAt: at(4 * HOUR), notes: "Bring spare P-trap", status: "rejected", respondedAt: at(-28 * HOUR), rejectionReason: "Already booked for that slot", withdrawnReason: null },
+    { id: "as1", technician: { id: "tech-2", name: "Bilal Ahmed (sample)", phone: "03000000099" }, assignedAt: at(-30 * HOUR), scheduledVisitAt: at(4 * HOUR), notes: "Bring spare P-trap", status: "rejected", offerStatus: "rejected", respondedAt: at(-28 * HOUR), rejectionReason: "Already booked for that slot", withdrawnReason: null },
   ],
   quotation: { ...QUOTE("sent"), status: "draft" },
   payments: [],
@@ -361,7 +382,7 @@ CUSTOMER_REQUESTS["sample-old"] = customerRequest("sample-old", "completed", {
   title: "Repaint kids' bedroom",
   category: "painting",
   categoryLabel: "Painting",
-  technician: { name: "Hamza Riaz (sample)", phone: "03000000099" },
+  technician: { ...TECH_VIEW, id: "tech-4", name: "Hamza Riaz (sample)", skills: ["Painting"], services: ["Painting"] },
   scheduledVisitAt: at(-40 * DAY),
   createdAt: at(-45 * DAY),
   updatedAt: at(-38 * DAY),

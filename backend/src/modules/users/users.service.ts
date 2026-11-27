@@ -52,7 +52,10 @@ export class UsersService {
   }
 
   async findByEmail(email: string): Promise<UserDocument | null> {
-    return this.userModel.findOne({ email: email.trim().toLowerCase() }).exec();
+    return this.userModel
+      .findOne({ email: email.trim().toLowerCase() })
+      .select('+sessionVersion')
+      .exec();
   }
 
   async findBuyerIdentityByEmail(
@@ -67,7 +70,19 @@ export class UsersService {
   }
 
   async findById(id: string): Promise<UserDocument | null> {
-    return this.userModel.findById(id).select('-passwordHash').exec();
+    return this.userModel
+      .findById(id)
+      .select('-passwordHash +sessionVersion')
+      .exec();
+  }
+
+  async revokeSessions(id: string): Promise<void> {
+    const result = await this.userModel
+      .updateOne({ _id: id }, { $inc: { sessionVersion: 1 } })
+      .exec();
+    if (result.matchedCount !== 1) {
+      throw new NotFoundException('User account not found.');
+    }
   }
 
   async findAll(): Promise<UserDocument[]> {

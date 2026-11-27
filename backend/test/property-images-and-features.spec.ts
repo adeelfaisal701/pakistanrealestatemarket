@@ -23,7 +23,7 @@ import { PropertyImageStorageService } from '../src/modules/properties/property-
 import { PropertiesService } from '../src/modules/properties/properties.service';
 import { PropertiesController } from '../src/modules/properties/properties.controller';
 import type { Response } from 'express';
-import sharp = require('sharp');
+const sharp = require('sharp');
 
 const TEST_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVR4nGMIaDoR0HSCAYUCAGIrCZ34E9WjAAAAAElFTkSuQmCC',

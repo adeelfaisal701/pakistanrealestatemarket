@@ -40,6 +40,7 @@ import {
 import {
   ASSIGNABLE_STATUSES,
   AssignmentStatus,
+  CANCELLED_ASSIGNMENT_STATUSES,
   CUSTOMER_CANCELLABLE_STATUSES,
   ComplaintStatus,
   MAINTENANCE_CATEGORIES,
@@ -49,6 +50,7 @@ import {
   MaintenanceActorRole,
   MaintenanceStatus,
   PaymentStatus,
+  PENDING_ASSIGNMENT_STATUSES,
   QUOTATION_EDITABLE_STATUSES,
   QuotationStatus,
   STATUS_LABELS,
@@ -58,6 +60,7 @@ import {
   categoryLabel,
   isAdminExceptionTransition,
   isNormalTransition,
+  technicianCoversLocation,
 } from './maintenance.constants';
 import {
   MaintenanceImageStorageService,
@@ -110,6 +113,19 @@ function sameId(a: unknown, b: unknown): boolean {
 
 function roundMoney(value: number): number {
   return Math.round((Number(value) || 0) * 100) / 100;
+}
+
+function assignmentOfferStatus(status: AssignmentStatus | undefined): 'not_assigned' | 'offer_pending' | 'accepted' | 'rejected' | 'cancelled' | 'completed' {
+  if (!status) return 'not_assigned';
+  if (status === AssignmentStatus.OFFER_PENDING || status === AssignmentStatus.PENDING) return 'offer_pending';
+  if (status === AssignmentStatus.CANCELLED || status === AssignmentStatus.WITHDRAWN) return 'cancelled';
+  if (status === AssignmentStatus.ACCEPTED) return 'accepted';
+  if (status === AssignmentStatus.REJECTED) return 'rejected';
+  return 'completed';
+}
+
+function requestOfferStatus(request: RequestRecord) {
+  return assignmentOfferStatus(request.assignments[request.assignments.length - 1]?.status);
 }
 
 /**
@@ -464,7 +480,7 @@ export class MaintenanceService {
           assignments: {
             $elemMatch: {
               technicianId: me,
-              status: { $in: [AssignmentStatus.REJECTED, AssignmentStatus.WITHDRAWN] },
+              status: { $in: [AssignmentStatus.REJECTED, ...CANCELLED_ASSIGNMENT_STATUSES] },
             },
           },
         };
@@ -512,11 +528,34 @@ export class MaintenanceService {
     if (request.status !== MaintenanceStatus.AWAITING_TECHNICIAN_ACCEPTANCE) {
       throw new BadRequestException('This job is not awaiting your acceptance.');
     }
+    if (!request.quotation || request.quotation.status !== QuotationStatus.APPROVED) {
+      throw new BadRequestException('The customer must approve the current quotation before this job offer can be accepted.');
+    }
     const updated = await this.applyStatusChange(request, MaintenanceStatus.ACCEPTED, 'technician', technicianId, {
       note: 'Technician accepted the job',
       assignmentUpdate: { status: AssignmentStatus.ACCEPTED, respondedAt: new Date() },
     });
-    await this.notifyStatusChange(updated, request.status, request.technicianId);
+    const requestId = String(request._id);
+    await Promise.all([
+      this.notifications.notifyAdmins({
+        type: 'maintenance.technician_accepted',
+        title: 'Technician accepted the job',
+        message: `${request.reference}: the technician accepted the job offer.`,
+        link: `/care-ops/requests/${requestId}`,
+        entityType: 'maintenance_request',
+        entityId: requestId,
+        dedupeKey: `maintenance.technician_accepted:${requestId}:${updated.revision}`,
+      }),
+      this.notifications.notifyUser(request.customerId, {
+        type: 'maintenance.technician_accepted',
+        title: 'Your technician is confirmed',
+        message: `${request.reference}: a Ghar Safar technician accepted your request and confirmed the visit.`,
+        link: `/care/requests/${requestId}`,
+        entityType: 'maintenance_request',
+        entityId: requestId,
+        dedupeKey: `maintenance.customer_technician_confirmed:${requestId}:${updated.revision}`,
+      }),
+    ]);
     return this.toTechnicianView(updated, technicianId);
   }
 
@@ -537,9 +576,9 @@ export class MaintenanceService {
     });
     await this.notifications.notifyAdmins({
       type: 'maintenance.technician_rejected',
-      title: 'Technician rejected a job',
-      message: `${request.reference}: the technician rejected the assignment — ${reason}. Reassignment needed.`,
-      link: `/admin/maintenance/requests/${String(request._id)}`,
+      title: 'Technician rejected the job offer',
+      message: `${request.reference}: the technician rejected the job offer — ${reason}. Reassignment needed.`,
+      link: `/care-ops/requests/${String(request._id)}`,
       entityType: 'maintenance_request',
       entityId: String(request._id),
       dedupeKey: `maintenance.technician_rejected:${String(request._id)}:${updated.revision}`,
@@ -822,6 +861,9 @@ export class MaintenanceService {
 
   async assignTechnician(adminId: string, id: string, dto: AssignTechnicianDto) {
     const request = await this.findById(id);
+    if (!request.quotation || request.quotation.status !== QuotationStatus.APPROVED) {
+      throw new BadRequestException('The customer must approve the quotation before a job offer can be sent.');
+    }
     if (!ASSIGNABLE_STATUSES.includes(request.status)) {
       throw new BadRequestException(
         `A technician cannot be assigned while the request is ${STATUS_LABELS[request.status]}.` +
@@ -843,16 +885,16 @@ export class MaintenanceService {
     if (scheduledVisitAt.getTime() > now + 120 * DAY_MS) {
       throw new BadRequestException('The scheduled visit must be within the next 120 days.');
     }
-    await this.assertAssignableTechnician(dto.technicianId, request.category);
+    await this.assertAssignableTechnician(dto.technicianId, request);
 
     const at = new Date();
     const previousTechnicianId = request.technicianId ? String(request.technicianId) : null;
     const assignments = request.assignments.map((assignment) => {
       if (
-        [AssignmentStatus.PENDING, AssignmentStatus.ACCEPTED].includes(assignment.status) &&
+        [...PENDING_ASSIGNMENT_STATUSES, AssignmentStatus.ACCEPTED].includes(assignment.status) &&
         sameId(assignment.technicianId, previousTechnicianId)
       ) {
-        return { ...assignment, status: AssignmentStatus.WITHDRAWN, withdrawnReason: dto.reason };
+        return { ...assignment, status: AssignmentStatus.CANCELLED, withdrawnReason: dto.reason };
       }
       return assignment;
     });
@@ -863,7 +905,7 @@ export class MaintenanceService {
       assignedAt: at,
       scheduledVisitAt,
       notes: dto.notes,
-      status: AssignmentStatus.PENDING,
+      status: AssignmentStatus.OFFER_PENDING,
     } as MaintenanceAssignment);
 
     // Walk the validated workflow so the audit trail shows every step.
@@ -885,7 +927,7 @@ export class MaintenanceService {
       }));
       from = to;
     }
-    events.push(this.event(replacing ? 'technician_reassigned' : 'technician_assigned', 'admin', adminId, {
+    events.push(this.event(replacing ? 'technician_offer_reassigned' : 'technician_offer_sent', 'admin', adminId, {
       note: dto.notes ? `Dispatch note: ${dto.notes}` : undefined,
       internal: true,
     }));
@@ -899,7 +941,7 @@ export class MaintenanceService {
       },
     }, events);
 
-    await this.logAdmin(adminId, replacing ? 'maintenance.reassign' : 'maintenance.assign', String(request._id), {
+    await this.logAdmin(adminId, replacing ? 'maintenance.offer_reassigned' : 'maintenance.offer_sent', String(request._id), {
       previousStatus: request.status,
       newStatus: MaintenanceStatus.AWAITING_TECHNICIAN_ACCEPTANCE,
       reason: dto.reason,
@@ -913,34 +955,26 @@ export class MaintenanceService {
     const requestId = String(request._id);
     await Promise.all([
       this.notifications.notifyUser(dto.technicianId, {
-        type: 'maintenance.job_assigned',
-        title: 'New job assigned',
-        message: `${request.reference}: ${categoryLabel(request.category)} in ${request.address.area}. Please accept or reject.`,
+        type: 'maintenance.job_offer',
+        title: 'New maintenance job offer',
+        message: `${request.reference}: ${categoryLabel(request.category)} in ${request.address.area}. Accept or reject the offer.`,
+        pushJobSummary: `${request.reference} · ${categoryLabel(request.category)}`,
         link: `/technician/jobs/${requestId}`,
         entityType: 'maintenance_request',
         entityId: requestId,
-        dedupeKey: `maintenance.job_assigned:${requestId}:${updated.revision}`,
+        dedupeKey: `maintenance.job_offer:${requestId}:${updated.revision}`,
       }),
       previousTechnicianId
         ? this.notifications.notifyUser(previousTechnicianId, {
-          type: 'maintenance.job_withdrawn',
-          title: 'Job reassigned',
-          message: `${request.reference} has been reassigned by Ghar Safar operations.`,
+          type: 'maintenance.job_offer_cancelled',
+          title: 'Job offer cancelled',
+          message: `${request.reference} has been offered to another technician by Ghar Safar operations.`,
           link: `/technician/jobs/${requestId}`,
           entityType: 'maintenance_request',
           entityId: requestId,
-          dedupeKey: `maintenance.job_withdrawn:${requestId}:${updated.revision}`,
+          dedupeKey: `maintenance.job_offer_cancelled:${requestId}:${updated.revision}`,
         })
         : Promise.resolve(),
-      this.notifications.notifyUser(request.customerId, {
-        type: replacing ? 'maintenance.job_reassigned' : 'maintenance.job_assigned',
-        title: replacing ? 'Technician being reassigned' : 'Technician assigned',
-        message: `${request.reference}: a Ghar Safar technician has been ${replacing ? 'reassigned' : 'assigned'} and is confirming the visit.`,
-        link: `/buyer/maintenance/${requestId}`,
-        entityType: 'maintenance_request',
-        entityId: requestId,
-        dedupeKey: `maintenance.customer_assignment:${requestId}:${updated.revision}`,
-      }),
     ]);
     return this.toAdminView(updated);
   }
@@ -1058,6 +1092,19 @@ export class MaintenanceService {
       newStatus: paymentStatus,
       metadata: { reference: request.reference, amount: dto.amount, method: dto.method },
     });
+    if (process.env.PUSH_DELIVERY_ENABLED === '1') {
+      const requestId = String(request._id);
+      const paymentNotice = {
+        type: 'maintenance.payment_recorded', title: 'Property Care payment recorded',
+        message: 'A payment was recorded for this maintenance request.',
+        entityType: 'maintenance_request', entityId: requestId,
+        dedupeKey: `maintenance.payment_recorded:${requestId}:${updated.revision}`,
+      };
+      await Promise.all([
+        this.notifications.notifyAdmins({ ...paymentNotice, link: `/admin/maintenance/requests/${requestId}` }),
+        this.notifications.notifyUser(request.customerId, { ...paymentNotice, link: `/care/requests/${requestId}` }),
+      ]);
+    }
     return this.toAdminView(updated);
   }
 
@@ -1125,7 +1172,7 @@ export class MaintenanceService {
 
   // ═══════════════════════════ Internals ═══════════════════════════
 
-  private async assertAssignableTechnician(technicianId: string, category: string) {
+  private async assertAssignableTechnician(technicianId: string, request: RequestRecord) {
     const [user, profile] = await Promise.all([
       this.userModel
         .findOne({ _id: technicianId, role: UserRole.TECHNICIAN })
@@ -1141,8 +1188,11 @@ export class MaintenanceService {
     if (profile.availability !== TechnicianAvailability.AVAILABLE) {
       throw new BadRequestException('This technician is not currently available.');
     }
-    if (!profile.categories.includes(category)) {
-      throw new BadRequestException(`This technician is not registered for ${categoryLabel(category)} jobs.`);
+    if (!profile.categories.includes(request.category)) {
+      throw new BadRequestException(`This technician is not registered for ${categoryLabel(request.category)} jobs.`);
+    }
+    if (!technicianCoversLocation(profile, request.address)) {
+      throw new BadRequestException('This technician does not cover the request service area.');
     }
   }
 
@@ -1216,7 +1266,7 @@ export class MaintenanceService {
         if (options.completeAssignment) return { ...assignment, status: AssignmentStatus.COMPLETED };
         return {
           ...assignment,
-          status: AssignmentStatus.WITHDRAWN,
+          status: AssignmentStatus.CANCELLED,
           withdrawnReason: options.withdrawAssignmentReason,
         };
       });
@@ -1241,7 +1291,7 @@ export class MaintenanceService {
       const assignment = request.assignments[index];
       if (
         sameId(assignment.technicianId, request.technicianId) &&
-        [AssignmentStatus.PENDING, AssignmentStatus.ACCEPTED].includes(assignment.status)
+        [...PENDING_ASSIGNMENT_STATUSES, AssignmentStatus.ACCEPTED].includes(assignment.status)
       ) {
         return assignment;
       }
@@ -1421,23 +1471,44 @@ export class MaintenanceService {
 
   private async loadUsers(ids: unknown[]) {
     const unique = [...new Set(ids.filter(Boolean).map(String))];
-    if (!unique.length) return new Map<string, { id: string; name: string; phone: string | null; email: string }>();
+    if (!unique.length) return new Map<string, { id: string; name: string; phone: string | null; email: string; avatarUrl: string | null; accountStatus: UserAccountStatus }>();
     const users = await this.userModel
       .find({ _id: { $in: unique.map((value) => oid(value)) } })
-      .select('name phone email')
+      .select('name phone email avatarUrl accountStatus')
       .lean()
       .exec();
     return new Map(users.map((user) => [
       String(user._id),
-      { id: String(user._id), name: user.name, phone: user.phone ?? null, email: user.email },
+      {
+        id: String(user._id),
+        name: user.name,
+        phone: user.phone ?? null,
+        email: user.email,
+        avatarUrl: user.avatarUrl ?? null,
+        accountStatus: user.accountStatus ?? UserAccountStatus.ACTIVE,
+      },
     ]));
   }
 
   private async loadTechnicianContact(request: RequestRecord) {
     if (!request.technicianId || !POST_ACCEPTANCE_STATUSES.includes(request.status)) return null;
-    const users = await this.loadUsers([request.technicianId]);
+    const [users, profile] = await Promise.all([
+      this.loadUsers([request.technicianId]),
+      this.profileModel.findOne({ userId: request.technicianId }).lean().exec(),
+    ]);
     const user = users.get(String(request.technicianId));
-    return user ? { name: user.name, phone: user.phone } : null;
+    if (!user || !profile) return null;
+    return {
+      id: user.id,
+      name: user.name,
+      phone: user.phone,
+      avatarUrl: user.avatarUrl,
+      verified: profile.isActive && user.accountStatus === UserAccountStatus.ACTIVE,
+      skills: profile.skills ?? [],
+      services: (profile.categories ?? []).map(categoryLabel),
+      serviceAreas: profile.serviceAreas ?? [],
+      city: profile.city ?? null,
+    };
   }
 
   private imagesView(request: RequestRecord, kinds: Array<'problem' | 'before' | 'after'>) {
@@ -1486,6 +1557,7 @@ export class MaintenanceService {
       preferredTimeSlot: request.preferredTimeSlot,
       scheduledVisitAt: request.scheduledVisitAt ?? null,
       quotationStatus: request.quotation?.status ?? null,
+      offerStatus: requestOfferStatus(request),
       hasOpenComplaint: request.hasOpenComplaint ?? false,
       createdAt: request.createdAt,
       updatedAt: request.updatedAt,
@@ -1493,7 +1565,20 @@ export class MaintenanceService {
     };
   }
 
-  toCustomerView(request: RequestRecord, technician: { name: string; phone: string | null } | null = null) {
+  toCustomerView(
+    request: RequestRecord,
+    technician: {
+      id: string;
+      name: string;
+      phone: string | null;
+      avatarUrl: string | null;
+      verified: boolean;
+      skills: string[];
+      services: string[];
+      serviceAreas: string[];
+      city: string | null;
+    } | null = null,
+  ) {
     const status = request.status;
     const quotation = this.quotationView(request, false);
     return {
@@ -1575,12 +1660,13 @@ export class MaintenanceService {
     const assignmentView = mine
       ? {
         status: mine.status,
+        offerStatus: assignmentOfferStatus(mine.status),
         assignedAt: mine.assignedAt,
         respondedAt: mine.respondedAt ?? null,
         scheduledVisitAt: mine.scheduledVisitAt ?? null,
         dispatchNotes: isCurrent ? mine.notes ?? null : null,
         rejectionReason: mine.rejectionReason ?? null,
-        withdrawn: mine.status === AssignmentStatus.WITHDRAWN,
+        withdrawn: CANCELLED_ASSIGNMENT_STATUSES.includes(mine.status),
       }
       : null;
     const base = {
@@ -1658,6 +1744,7 @@ export class MaintenanceService {
         scheduledVisitAt: assignment.scheduledVisitAt ?? null,
         notes: assignment.notes ?? null,
         status: assignment.status,
+        offerStatus: assignmentOfferStatus(assignment.status),
         respondedAt: assignment.respondedAt ?? null,
         rejectionReason: assignment.rejectionReason ?? null,
         withdrawnReason: assignment.withdrawnReason ?? null,
@@ -1703,7 +1790,9 @@ export class MaintenanceService {
       cancellationReason: request.cancellationReason ?? null,
       completedAt: request.completedAt ?? null,
       allowedStatusTargets: this.adminTargets(request.status),
-      canAssign: ASSIGNABLE_STATUSES.includes(request.status),
+      canAssign:
+        ASSIGNABLE_STATUSES.includes(request.status) &&
+        request.quotation?.status === QuotationStatus.APPROVED,
       canEditQuotation: QUOTATION_EDITABLE_STATUSES.includes(request.status),
     };
   }

@@ -47,7 +47,7 @@ export function TechnicianJobCard({ job }: { job: TechnicianJob }) {
             {visit && <span className="flex items-center gap-2 font-semibold"><CalendarClock className="h-4 w-4 text-[#1660d0]" aria-hidden="true" />{formatDate(visit, true)}</span>}
             {job.myAssignment?.rejectionReason && <span className="text-xs text-rose-600">You rejected: {job.myAssignment.rejectionReason}</span>}
           </div>
-          {isNew && <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-[#1660d0]">Review & respond <ChevronRight className="h-3.5 w-3.5" /></span>}
+          {isNew && <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-[#1660d0]">Review job offer <ChevronRight className="h-3.5 w-3.5" /></span>}
         </div>
       </div>
     </Link>
@@ -75,7 +75,7 @@ export function TechnicianHome() {
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   const tiles = [
-    { key: "new", label: "New", icon: Sparkles, tone: "bg-[#eaf2fe] text-[#1660d0]" },
+    { key: "new", label: "Offers", icon: Sparkles, tone: "bg-[#eaf2fe] text-[#1660d0]" },
     { key: "accepted", label: "Accepted", icon: BadgeCheck, tone: "bg-emerald-50 text-emerald-700" },
     { key: "in_progress", label: "Active", icon: Hammer, tone: "bg-violet-50 text-violet-700" },
     { key: "completed", label: "Done", icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700" },
@@ -89,7 +89,7 @@ export function TechnicianHome() {
         <p className="mt-1 text-sm text-slate-300">{today.length ? `You have ${today.length} visit${today.length > 1 ? "s" : ""} today.` : "No visits scheduled for today."}</p>
         {(counts.new ?? 0) > 0 && (
           <Link href="/technician/jobs?bucket=new" className="mt-4 flex min-h-12 items-center gap-3 rounded-2xl bg-white/15 px-4 text-sm font-bold ring-1 ring-inset ring-white/20">
-            <Sparkles className="h-5 w-5" /> {counts.new} new assignment{counts.new > 1 ? "s" : ""} to review <ChevronRight className="ml-auto h-5 w-5" />
+            <Sparkles className="h-5 w-5" /> {counts.new} job offer{counts.new > 1 ? "s" : ""} to review <ChevronRight className="ml-auto h-5 w-5" />
           </Link>
         )}
       </section>
@@ -109,7 +109,7 @@ export function TechnicianHome() {
       <section aria-labelledby="today-heading">
         <div className="mb-3 flex items-center justify-between"><h2 id="today-heading" className="text-lg font-black tracking-[-0.02em]">Today&apos;s jobs</h2><Link href="/technician/jobs" className="text-sm font-bold text-[#1660d0]">All jobs</Link></div>
         {active.loading && !active.data ? <LoadingState label="Loading jobs…" /> : !today.length ? (
-          <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="Nothing scheduled today" description="New assignments from Ghar Safar operations will appear here." />
+          <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="Nothing scheduled today" description="Accepted jobs from Ghar Safar operations will appear here." />
         ) : <ul className="space-y-3">{today.map((job) => <li key={job.id}><TechnicianJobCard job={job} /></li>)}</ul>}
       </section>
 
@@ -145,7 +145,7 @@ export function TechnicianHome() {
 }
 
 const JOB_BUCKETS: Array<{ key: string; label: string; api: string; statuses?: MaintenanceStatus[]; empty: string }> = [
-  { key: "new", label: "New", api: "new", empty: "No new assignments." },
+  { key: "new", label: "Job Offers", api: "new", empty: "No pending job offers." },
   { key: "accepted", label: "Accepted", api: "accepted", empty: "No accepted jobs waiting." },
   { key: "on_the_way", label: "On The Way", api: "in_progress", statuses: ["on_the_way"], empty: "You're not on the way to any job." },
   { key: "in_progress", label: "In Progress", api: "in_progress", statuses: ["in_progress"], empty: "No jobs in progress." },

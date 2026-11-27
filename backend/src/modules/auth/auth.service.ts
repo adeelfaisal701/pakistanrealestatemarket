@@ -60,7 +60,12 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const payload = { sub: user._id, email: user.email, role: user.role };
+    const payload = {
+      sub: user._id,
+      email: user.email,
+      role: user.role,
+      sv: user.sessionVersion ?? 0,
+    };
     const accessToken = this.jwtService.sign(payload);
 
     return {
@@ -118,6 +123,7 @@ export class AuthService {
       sub: user._id,
       email: user.email,
       role: UserRole.ADMIN,
+      sv: user.sessionVersion ?? 0,
     });
 
     return {
@@ -129,6 +135,11 @@ export class AuthService {
       },
       accessToken,
     };
+  }
+
+  async logout(userId: string): Promise<{ revoked: true }> {
+    await this.usersService.revokeSessions(userId);
+    return { revoked: true };
   }
 
   private isBcryptPasswordHash(value: unknown): value is string {
