@@ -1,4 +1,5 @@
 "use client";
+import { marketplaceLabel } from '@/lib/marketplace-label';
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -261,7 +262,7 @@ export function AgentApprovalTable() {
                   </td>
                   <td className="px-3 py-4 text-slate-300">{agent.phone || "Not provided"}</td>
                   <td className="px-3 py-4 text-slate-300">
-                    <p>{agent.agencyName || "No agency listed"}</p>
+                    <p>{marketplaceLabel(agent.agencyName) || "No agency listed"}</p>
                     <p className="text-xs text-slate-500">{agent.city || "City not provided"}</p>
                   </td>
                   <td className="px-3 py-4">

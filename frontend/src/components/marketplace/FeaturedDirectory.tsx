@@ -1,5 +1,7 @@
 "use client";
 
+import { marketplaceLabel } from '@/lib/marketplace-label';
+
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -156,7 +158,7 @@ export function FeaturedAgents() {
                   <p className="mt-0.5 text-[10px] font-semibold leading-tight text-[#008F68] md:hidden">Verified Agent</p>
                 )}
                 {agent.agencyName && (
-                  <Link href={agencyPath(agent.agencyName)} className="relative z-10 mt-0.5 w-full truncate text-[10px] leading-tight text-[#64748B] hover:text-emerald-700 md:text-xs md:text-slate-300 md:hover:text-emerald-200">{agent.agencyName}</Link>
+                  <Link href={agencyPath(agent.agencyName)} className="relative z-10 mt-0.5 w-full truncate text-[10px] leading-tight text-[#64748B] hover:text-emerald-700 md:text-xs md:text-slate-300 md:hover:text-emerald-200">{marketplaceLabel(agent.agencyName)}</Link>
                 )}
                 {agent.city && (
                   <p className="mt-1 hidden min-w-0 items-center gap-1 text-xs text-slate-300 md:inline-flex">
@@ -282,7 +284,7 @@ function FeaturedAgencyCard({ agency }: { agency: PublicAgency }) {
           {agency.logoUrl && !logoFailed ? (
             <img
               src={agency.logoUrl}
-              alt={`${agency.name} logo`}
+              alt={`${marketplaceLabel(agency.name)} logo`}
               loading="lazy"
               onError={() => setLogoFailed(true)}
               className="h-full w-full object-contain"
@@ -292,7 +294,8 @@ function FeaturedAgencyCard({ agency }: { agency: PublicAgency }) {
           )}
         </span>
         <h3 className="mt-2 line-clamp-2 min-h-[2.5em] w-full text-[13px] font-bold leading-tight text-[#101D32] transition-colors group-hover:text-emerald-700 md:mt-3 md:text-base md:dark:text-white">
-          {agency.name}
+          {marketplaceLabel(agency.name)}
+          {agency.isVerified && <span className="ml-2 text-xs font-semibold text-emerald-600">Verified</span>}
         </h3>
         <p className="mt-1 flex w-full min-w-0 items-center justify-center gap-1 text-[11px] text-[#64748B] md:text-xs md:dark:text-slate-400">
           <Users aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-emerald-600" />

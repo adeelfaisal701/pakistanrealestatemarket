@@ -261,7 +261,7 @@ export class PropertiesController {
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.AGENT, UserRole.ADMIN)
+  @Roles(UserRole.AGENT)
   @Post(':id/renew')
   renewListing(
     @Param('id', ParseObjectIdPipe) id: string,

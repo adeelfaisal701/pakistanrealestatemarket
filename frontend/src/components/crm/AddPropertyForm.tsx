@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   MapPin,
   CheckCircle2,
@@ -60,6 +61,8 @@ function toFormPropertyType(value: string): PropertyType {
 }
 
 export function AddPropertyForm({ onPropertyAdded, propertyId }: AddPropertyFormProps) {
+  const searchParams = useSearchParams();
+  const aiMode = !propertyId && searchParams.get("mode") === "ai";
   const [purpose, setPurpose] = useState<PropertyRequirement>("Buy");
   const [propertyType, setPropertyType] = useState<PropertyType>("House");
   const [title, setTitle] = useState("");
@@ -80,6 +83,50 @@ export function AddPropertyForm({ onPropertyAdded, propertyId }: AddPropertyForm
   const [submittedProperty, setSubmittedProperty] = useState<AgentPropertyListing | null>(null);
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [aiStatus, setAiStatus] = useState<"idle" | "working" | "unavailable" | "ready" | "error">("idle");
+  const [aiMessage, setAiMessage] = useState("");
+  const [condition, setCondition] = useState("New");
+
+  const generateAiSuggestions = async () => {
+    const files = images.flatMap((image) => image.file ? [image.file] : []);
+    if (!files.length) {
+      setAiStatus("error");
+      setAiMessage("Add at least one property photo before requesting AI assistance.");
+      return;
+    }
+    setAiStatus("working");
+    setAiMessage("");
+    try {
+      const body = new FormData();
+      body.append("facts", JSON.stringify({
+        purpose: purpose === "Buy" ? "Sale" : "Rent",
+        propertyType: propertyType === "Apartment" ? "Flat" : propertyType,
+        condition,
+        location: { city: "Lahore", area: society },
+        price: numericPrice || undefined,
+        areaSize: Number(areaSize) || undefined,
+        areaUnit: areaUnit === "Sq. Ft." ? "SqFt" : areaUnit === "Sq. Yd." ? "SqYd" : areaUnit,
+        featuresConfirmedByAgent: features,
+      }));
+      files.forEach((file) => body.append("images", file));
+      const response = await apiClient.post<ApiEnvelope<{ status: string; suggestions: { title?: string; description?: string; tags?: string[] } | null }>>(
+        "/listing-ai/drafts", body, { headers: { "Content-Type": "multipart/form-data" }, timeout: 120000 },
+      );
+      const result = response.data.data;
+      if (result.status !== "completed" || !result.suggestions) {
+        setAiStatus("unavailable");
+        setAiMessage("AI assistance is not configured on this environment. Your photos and listing stay editable; complete the form manually.");
+        return;
+      }
+      if (result.suggestions.title) setTitle(result.suggestions.title);
+      if (result.suggestions.description) setDescription(result.suggestions.description);
+      setAiStatus("ready");
+      setAiMessage(result.suggestions.tags?.length ? `Suggested tags for review: ${result.suggestions.tags.join(", ")}` : "Suggestions applied. Review every field before saving.");
+    } catch (error) {
+      setAiStatus("error");
+      setAiMessage(getApiErrorMessage(error));
+    }
+  };
 
   useEffect(() => {
     if (!propertyId) return;
@@ -409,6 +456,22 @@ export function AddPropertyForm({ onPropertyAdded, propertyId }: AddPropertyForm
       ) : (
         /* Form Section */
         <form onSubmit={handleSubmit} className="space-y-6 sm:space-y-8">
+          {aiMode && (
+            <section className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-950 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-100">
+              <h2 className="font-bold">AI Smart Listing</h2>
+              <p className="mt-1 text-xs">Choose photos, enter the facts you know, and select amenities yourself. AI suggestions never publish a listing or add unconfirmed facilities.</p>
+              <label className="mt-3 block text-xs font-semibold">Property condition
+                <select value={condition} onChange={(event) => setCondition(event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-violet-200 bg-white px-3 text-sm text-slate-900 dark:border-violet-500/30 dark:bg-slate-900 dark:text-white">
+                  <option>New</option><option>Used</option><option>Renovated</option><option>Under Construction</option><option>Other</option>
+                </select>
+              </label>
+              <button type="button" onClick={() => void generateAiSuggestions()} disabled={aiStatus === "working" || images.length === 0} className="mt-3 min-h-10 rounded-lg bg-violet-700 px-4 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                {aiStatus === "working" ? "Analyzing photos…" : "Generate editable suggestions"}
+              </button>
+              {aiMessage && <p role={aiStatus === "error" ? "alert" : "status"} className="mt-2 text-xs">{aiMessage}</p>}
+              <p className="mt-2 text-[11px] text-violet-800/80 dark:text-violet-200/80">Condition and tags are review-only suggestions and are not stored with the property.</p>
+            </section>
+          )}
           {/* Inventory and advertising are separate workflows. */}
           <div className="p-4 rounded-2xl bg-slate-100 border border-slate-300 text-xs text-slate-700 dark:bg-slate-800/60 dark:border-slate-700 dark:text-slate-300 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">

@@ -1,3 +1,4 @@
+import { marketplaceLabel } from '@/lib/marketplace-label';
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PublicAgenciesPage from "../agencies-client";
@@ -36,14 +37,14 @@ export async function generateMetadata({ params }: AgencyPageProps): Promise<Met
   const agents = `${profile.agentCount} ${profile.agentCount === 1 ? "agent" : "agents"}`;
   const image = profile.coverImageUrl || profile.logoUrl;
   return buildMetadata({
-    title: `${profile.name} — Real Estate Agency${city ? ` in ${city}` : ""} | Ghar Safar`,
+    title: `${marketplaceLabel(profile.name)} — Real Estate Agency${city ? ` in ${city}` : ""} | Ghar Safar`,
     description: truncateText(
       profile.description?.trim()
-        ? `${profile.name}${city ? `, ${city}` : ""}: ${profile.description.trim()}`
-        : `${profile.name} is a real estate agency${city ? ` in ${city}` : ""} with ${agents} on Ghar Safar. View the agency profile, its agents and current property listings for sale and rent.`,
+        ? `${marketplaceLabel(profile.name)}${city ? `, ${city}` : ""}: ${profile.description.trim()}`
+        : `${marketplaceLabel(profile.name)} is a real estate agency${city ? ` in ${city}` : ""} with ${agents} on Ghar Safar. View the agency profile, its agents and current property listings for sale and rent.`,
     ),
     path: agencyPath(profile.name),
-    images: image ? [{ url: image, alt: `${profile.name}${city ? `, ${city}` : ""}` }] : undefined,
+    images: image ? [{ url: image, alt: `${marketplaceLabel(profile.name)}${city ? `, ${city}` : ""}` }] : undefined,
   });
 }
 
@@ -59,7 +60,7 @@ export default async function AgencyProfileRoute({ params }: AgencyPageProps) {
         data={{
           "@context": "https://schema.org",
           "@type": "RealEstateAgent",
-          name: profile.name,
+          name: marketplaceLabel(profile.name),
           url: absoluteUrl(agencyPath(profile.name)),
           ...(profile.description?.trim() ? { description: profile.description.trim() } : {}),
           ...(profile.logoUrl ? { logo: absoluteUrl(profile.logoUrl) } : {}),

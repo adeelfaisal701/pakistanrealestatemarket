@@ -5,6 +5,8 @@
  * back to the existing client-side loading.
  */
 
+import { marketplaceDisplayData } from '../marketplace-label';
+
 function apiBase(): string {
   const publicBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
   if (publicBase && /^https?:\/\//i.test(publicBase)) return publicBase.replace(/\/+$/, "");
@@ -31,7 +33,7 @@ export async function publicApiGet<T, M = unknown>(
     });
     if (!response.ok) return { ok: false, status: response.status };
     const body = (await response.json()) as { data: T; meta?: M };
-    return { ok: true, data: body.data, meta: body.meta };
+    return { ok: true, data: marketplaceDisplayData(body.data), meta: body.meta };
   } catch {
     return { ok: false, status: 0 };
   }

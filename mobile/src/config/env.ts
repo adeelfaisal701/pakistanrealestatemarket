@@ -7,7 +7,7 @@ import testApiBases from '../../test-api-policy.json';
  *
  * EXPO_PUBLIC_API_BASE_URL must be the absolute backend API base including the
  * /api/v1 prefix, e.g. https://<backend-domain>/api/v1 (production) or
- * http://10.0.2.2:5100/api/v1 (Android emulator → backend on this computer).
+ * http://10.0.2.2:5000/api/v1 (Android emulator → backend on this computer).
  */
 function resolveApiBaseUrl(): string {
   const value = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '') ?? '';
@@ -35,9 +35,10 @@ function resolveApiBaseUrl(): string {
  */
 function isAllowedLocalTestHttp(value: string): boolean {
   if (process.env.EXPO_PUBLIC_ALLOW_LOCAL_HTTP_API !== '1') return false;
-  const profile: unknown = Constants.expoConfig?.extra?.mobileTestProfile;
+  const extra = Constants.expoConfig?.extra;
+  const profile: unknown = extra?.mobileTestProfile;
   return typeof profile === 'string' && Object.hasOwn(testApiBases, profile) &&
-    value === testApiBases[profile as keyof typeof testApiBases];
+    value === extra?.mobileTestApiBase;
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();

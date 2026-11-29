@@ -268,6 +268,9 @@ export function HomeHero({ city, panel, onCityChange, onPanelChange }: {
                 <Text style={[styles.purposeText, form.purpose === purpose && styles.purposeTextActive]}>{purpose === 'Sale' ? 'Buy' : 'Rent'}</Text>
               </Pressable>
             ))}
+            <Pressable accessibilityRole="link" onPress={() => router.push('/requirements')} style={styles.purposeOption}>
+              <Text style={styles.purposeText}>Requirements</Text>
+            </Pressable>
           </View>
           {filtersOpen ? (
             <View style={styles.form}>

@@ -95,6 +95,10 @@ function makeService(options: {
       }
     : options.advertisement;
   const propertyModel = {
+    collection: { name: 'properties' },
+    hydrate: (row: unknown) => row,
+    aggregate: () => ({ allowDiskUse: () => makeQuery([{ data: [property], counts: [{ total: 1 }] }]) }),
+    populate: async (rows: unknown[]) => rows,
     find: () => makeQuery([property]),
     findById: () => makeQuery(property),
     findOne: () =>
@@ -129,6 +133,7 @@ function makeService(options: {
     },
   };
   const advertisementModel = {
+    collection: { name: 'propertyadvertisements' },
     findOne: () => makeQuery(advertisement),
     find: () => makeQuery([]),
   };

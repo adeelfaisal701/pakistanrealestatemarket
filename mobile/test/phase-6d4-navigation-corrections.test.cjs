@@ -210,6 +210,21 @@ test('push taps accept opaque records and resolve only current-account destinati
   const project = parsePushReference({ feed: 'buyer', notificationId: id, area: 'marketplace' });
   assert.equal(pushDestination(project, { id, type: 'project_published', projectSlug: 'model-town' }, buyer), '/projects/model-town');
   assert.equal(pushDestination(project, { id, type: 'project_published', projectSlug: '../admin' }, buyer), undefined);
+  const listing = parsePushReference({ feed: 'user', notificationId: id, area: 'marketplace' });
+  const agent = { id: 'agent-a', role: 'agent', profileComplete: true };
+  assert.deepEqual(pushDestination(listing, { id, link: '/agent/ads' }, agent), {
+    pathname: '/agent', params: { view: 'ads', agentSession: '3' },
+  });
+  assert.equal(pushDestination(listing, { id, link: '/agent/ads' }, { ...agent, id: 'other' }), undefined);
+  assert.deepEqual(pushDestination(listing, { id, link: '/agent/verification?kind=agency' }, agent), {
+    pathname: '/agent', params: { view: 'agency-verification', agentSession: '3' },
+  });
+  assert.equal(pushDestination(listing, { id, link: '/agent/verification?kind=agency' }, { ...agent, id: 'other' }), undefined);
+  assert.equal(pushDestination(listing, { id, link: '/agent/verification?kind=unknown' }, agent), undefined);
+  assert.deepEqual(pushDestination(listing, { id, link: '/agent/promotion-credits?kind=agency' }, agent), {
+    pathname: '/agent', params: { view: 'agency-promotion-credits', agentSession: '3' },
+  });
+  assert.equal(pushDestination(listing, { id, link: '/agent/promotion-credits?kind=agency' }, { ...agent, id: 'other' }), undefined);
 });
 
 function harness() {
@@ -379,4 +394,78 @@ test('existing protected Expo Router guards remain unchanged and authoritative',
   assert.match(layout, /guard=\{role === 'agent' && user\?\.profileComplete === true\}[\s\S]*agent\/index/);
   assert.match(layout, /guard=\{role === 'technician'\}[\s\S]*technician\/index/);
   assert.match(read('src/features/navigation/corrections.ts'), /preservePendingDestination/);
+});
+
+test('native listings accept only the server-confirmed promotion without altering images or agent data', () => {
+  const { normalizePublicProperty } = loader()('src/types/marketplace.ts');
+  const row = { _id: id, isFeatured: true, images: ['https://example.test/property.jpg'], agentId: { name: 'Test agent' } };
+  for (const value of [undefined, null, 'invalid', 'normal']) {
+    assert.equal(normalizePublicProperty({ ...row, activePromotionPackage: value }).activePromotionPackage, undefined);
+  }
+  for (const value of ['featured', 'prime', 'elite']) {
+    const property = normalizePublicProperty({ ...row, activePromotionPackage: value });
+    assert.equal(property.activePromotionPackage, value);
+    assert.deepEqual(property.images, row.images);
+    assert.deepEqual(property.agent, row.agentId);
+  }
+});
+
+test('verification evidence uses only the authenticated revision endpoint and rejects non-image responses', async () => {
+  const calls = [];
+  const valid = { data: Uint8Array.from([255, 216, 255]).buffer, headers: { 'content-type': 'image/jpeg' } };
+  let response = valid;
+  const load = loader({ '@/lib/api-client': { apiClient: { get: async (...args) => { calls.push(args); return response; } } } });
+  const { verificationEvidence } = load('src/features/agent/verification.ts');
+  const abort = new AbortController();
+  assert.equal(await verificationEvidence('agent', 2, abort.signal), 'data:image/jpeg;base64,/9j/');
+  assert.deepEqual(calls, [['/verification/agent/documents/2', {
+    signal: abort.signal, responseType: 'arraybuffer', headers: { Accept: 'image/jpeg,image/png,image/webp', 'Cache-Control': 'no-store' },
+  }]]);
+  await assert.rejects(verificationEvidence('agency', 0, abort.signal), /Invalid verification evidence reference/);
+  assert.equal(calls.length, 1);
+  response = { ...valid, headers: { 'content-type': 'text/html' } };
+  await assert.rejects(verificationEvidence('agency', 1, abort.signal), /could not be displayed/);
+  response = valid;
+  abort.abort();
+  await assert.rejects(verificationEvidence('agency', 1, abort.signal), /could not be displayed/);
+});
+
+test('the agent inbox navigates read notifications without another write and rejects stale sessions', async () => {
+  const readIds = [], pushes = [];
+  let current = true;
+  let task;
+  const destination = { pathname: '/agent', params: { view: 'ads' } };
+  const items = [
+    { id, title: 'Listing expired', readAt: new Date().toISOString(), createdAt: new Date().toISOString(), link: '/agent/ads' },
+    { id: '507f1f77bcf86cd799439012', title: 'Listing renewed', readAt: null, createdAt: new Date().toISOString(), link: '/agent/ads' },
+  ];
+  const load = loader({
+    'expo-router': { useRouter: () => ({ push: route => pushes.push(route) }) },
+    '@/components/ui/Button': { Button: () => null },
+    '@/features/agent/api': { agentApi: { readNotification: async id => { readIds.push(id); } } },
+    '@/features/agent/hooks': {
+      useAgentRead: () => ({ data: { items, unreadCount: 1 } }),
+      useAgentAction: () => ({ run: (_key, write, success) => { task = write(new AbortController().signal).then(success); } }),
+    },
+    '@/features/agent/session': { isCurrentAgentSession: () => current },
+    '@/features/auth/session-store': { useSession: select => select({ user: { id, role: 'agent' } }) },
+    '@/features/push/destinations': { parsePushReference: value => value, pushDestination: () => destination },
+    './shared': { Card: () => null, Feedback: () => null, Result: () => null, TextLine: () => null },
+  });
+  const { AgentNotifications } = load('src/components/agent/AgentNotifications.tsx');
+  const screen = AgentNotifications({ session: {}, active: true });
+  const result = screen.props.children.at(-1);
+  const cards = result.props.children(result.props.query.data).props.children.at(-1);
+  const open = index => cards[index].props.children.at(-1).props.onPress();
+  open(0);
+  assert.deepEqual(pushes, [destination]);
+  assert.deepEqual(readIds, []);
+  current = false;
+  open(1);
+  assert.deepEqual(readIds, []);
+  current = true;
+  open(1);
+  await task;
+  assert.deepEqual(readIds, [items[1].id]);
+  assert.deepEqual(pushes, [destination, destination]);
 });

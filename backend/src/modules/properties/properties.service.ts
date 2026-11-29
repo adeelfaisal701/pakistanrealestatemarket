@@ -9,9 +9,14 @@ import {
   Optional,
   ServiceUnavailableException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { NotificationsService } from '../notifications/notifications.service';
+import { listingPromotionState } from '../promotions/listing-promotion-lifecycle';
+import type { ListingPackage } from '../promotions/listing-credit.constants';
+import { ListingPackageSettings } from '../promotions/schemas/listing-credit.schema';
+import { marketplaceSecondarySort, rankedMarketplacePipeline } from './public-marketplace-ranking';
 import { ConfigService } from '@nestjs/config';
 import { createHash, createHmac, randomUUID } from 'crypto';
 import { Model, Types } from 'mongoose';
@@ -77,8 +82,17 @@ import {
   PropertyAvailabilityEventType,
 } from './schemas/property-availability-event.schema';
 
-const LISTING_VALIDITY_MS = 14 * 24 * 60 * 60 * 1000;
-const AVAILABILITY_CONFIRMATION_MS = 24 * 60 * 60 * 1000;
+import {
+  activeAdvertisementTimeFilter,
+  AVAILABILITY_CONFIRMATION_MS,
+  expiredAdvertisementTimeFilter,
+  firstPublicationFields,
+  isPublishedOrExpired,
+  LISTING_VALIDITY_MS,
+  publicationDates,
+} from './property-availability';
+
+const CONFIRMATION_REMINDER_LEAD_MS = 6 * 60 * 60 * 1000;
 const AVAILABILITY_PROCESS_INTERVAL_MS = 15 * 60 * 1000;
 
 const ROOM_COUNTS = new Set([
@@ -112,6 +126,7 @@ const NEARBY_OPTIONS = new Set([
 export class PropertiesService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PropertiesService.name);
   private availabilityTimer?: ReturnType<typeof setInterval>;
+  private processingAvailability = false;
 
   constructor(
     @InjectModel(Property.name) private propertyModel: Model<PropertyDocument>,
@@ -141,13 +156,26 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     @Optional()
     @InjectModel(PropertyAvailabilityEvent.name)
     private readonly availabilityEventModel?: Model<PropertyAvailabilityEventDocument>,
+    @Optional() @InjectModel(ListingPackageSettings.name)
+    private readonly listingPackageSettings?: Model<ListingPackageSettings>,
   ) {}
 
   onModuleInit() {
     if (!this.advertisementModel || !this.availabilityEventModel) return;
-    void this.processAvailabilityDeadlines();
+    const processDeadlines = async () => {
+      if (this.processingAvailability) return;
+      this.processingAvailability = true;
+      try {
+        await this.processAvailabilityDeadlines();
+      } catch (error) {
+        this.logger.error('Listing availability processing failed', error instanceof Error ? error.stack : undefined);
+      } finally {
+        this.processingAvailability = false;
+      }
+    };
+    void processDeadlines();
     this.availabilityTimer = setInterval(
-      () => void this.processAvailabilityDeadlines(),
+      processDeadlines,
       AVAILABILITY_PROCESS_INTERVAL_MS,
     );
     this.availabilityTimer.unref?.();
@@ -157,44 +185,33 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     if (this.availabilityTimer) clearInterval(this.availabilityTimer);
   }
 
-  private publicationDates(now: Date) {
-    return {
-      publishedAt: now,
-      expiresAt: new Date(now.getTime() + LISTING_VALIDITY_MS),
-      nextAvailabilityConfirmationAt: new Date(
-        now.getTime() + AVAILABILITY_CONFIRMATION_MS,
-      ),
-    };
-  }
-
-  private activeAdvertisementTimeFilter(now = new Date()) {
-    return {
-      $or: [
-        { expiresAt: { $gt: now } },
-        {
-          expiresAt: { $exists: false },
-          publishedAt: { $gt: new Date(now.getTime() - LISTING_VALIDITY_MS) },
-        },
-      ],
-    };
-  }
-
-  private effectiveAvailability(advertisement: PropertyAdvertisementDocument, now = new Date()) {
-    const publishedAt = advertisement.publishedAt ?? advertisement.approvedAt ?? advertisement.submittedAt;
-    const expiresAt = advertisement.expiresAt ?? new Date(publishedAt.getTime() + LISTING_VALIDITY_MS);
-    const nextConfirmationAt = advertisement.nextAvailabilityConfirmationAt ??
-      new Date(publishedAt.getTime() + AVAILABILITY_CONFIRMATION_MS);
-    const expired = expiresAt.getTime() <= now.getTime();
-    const overdue = !expired && nextConfirmationAt.getTime() <= now.getTime();
+  getAdvertisementAvailability(advertisement: PropertyAdvertisementDocument, now = new Date()) {
+    const publishedAt = advertisement.publishedAt;
+    if (!(publishedAt instanceof Date) || !Number.isFinite(publishedAt.getTime())) return null;
+    const expiresAt = advertisement.expiresAt === undefined
+      ? new Date(publishedAt.getTime() + LISTING_VALIDITY_MS) : advertisement.expiresAt;
+    if (!(expiresAt instanceof Date) || !Number.isFinite(expiresAt.getTime())) return null;
+    const nextDeadline = advertisement.nextAvailabilityConfirmationAt;
+    const nextConfirmationAt = nextDeadline instanceof Date && Number.isFinite(nextDeadline.getTime())
+      ? nextDeadline : new Date(publishedAt.getTime() + AVAILABILITY_CONFIRMATION_MS);
+    const expired = expiresAt <= now;
+    const active = advertisement.status === PropertyAdvertisementStatus.PUBLISHED && publishedAt <= now && !expired;
+    const overdue = active && nextConfirmationAt.getTime() <= now.getTime();
+    const canConfirm = active && (!advertisement.lastAvailabilityConfirmedAt ||
+      nextConfirmationAt.getTime() <= now.getTime() + CONFIRMATION_REMINDER_LEAD_MS);
     return {
       publishedAt,
       expiresAt,
       lastAvailabilityConfirmedAt: advertisement.lastAvailabilityConfirmedAt ?? null,
       nextAvailabilityConfirmationAt: nextConfirmationAt,
       expired,
+      active,
+      expiredAt: advertisement.expiredAt ?? (expired ? expiresAt : null),
+      lastAvailabilityConfirmedBy: advertisement.lastAvailabilityConfirmedBy ?? null,
       confirmationDue: overdue,
       confirmationOverdue: overdue && nextConfirmationAt.getTime() <= now.getTime() - AVAILABILITY_CONFIRMATION_MS,
-      pendingAction: expired ? 'renew' : overdue ? 'confirm_availability' : null,
+      pendingAction: expired && advertisement.approvedAt && isPublishedOrExpired(advertisement.status, advertisement.expiredAt)
+        ? 'renew' : canConfirm ? 'confirm_availability' : null,
     };
   }
 
@@ -202,7 +219,6 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     this.validateFeatureGroups(createPropertyDto.features);
     const inventoryOnly = createPropertyDto.submissionMode === 'inventory';
     const now = new Date();
-    const publication = this.publicationDates(now);
     const createdProperty = new this.propertyModel({
       ...createPropertyDto,
       agentId: new Types.ObjectId(agentId),
@@ -214,13 +230,14 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     });
     const property = await createdProperty.save();
     if (!inventoryOnly && this.advertisementModel) {
+      let advertisement: PropertyAdvertisementDocument;
       try {
-        await this.advertisementModel.create({
+        advertisement = await this.advertisementModel.create({
           propertyId: property._id,
           agentId: new Types.ObjectId(agentId),
           status: PropertyAdvertisementStatus.PUBLISHED,
           approvedAt: now,
-          ...publication,
+          ...firstPublicationFields(now, agentId, 'agent'),
         });
       } catch (error) {
         try {
@@ -234,6 +251,7 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
         }
         throw error;
       }
+      await this.recordPublication(advertisement);
     }
     return property;
   }
@@ -648,6 +666,7 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
 
     const filter: Record<string, any> = {
       status: PropertyStatus.PUBLISHED,
+      inventoryStatus: { $in: ['available', null] },
       adminHidden: { $ne: true },
       adminRemoved: { $ne: true },
       agentArchived: { $ne: true },
@@ -710,44 +729,45 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    let sort: Record<string, any> = { createdAt: -1 };
-    if (sortBy === 'price_asc') sort = { price: 1 };
-    if (sortBy === 'price_desc') sort = { price: -1 };
-    if (sortBy === 'featured') sort = { isFeatured: -1, createdAt: -1 };
-
-    let activeAdvertisements: Array<{
-      _id: Types.ObjectId;
-      propertyId: Types.ObjectId;
-    }> = [];
-    if (this.advertisementModel) {
-      activeAdvertisements = await this.advertisementModel
-        .find({
-          status: PropertyAdvertisementStatus.PUBLISHED,
-          ...this.activeAdvertisementTimeFilter(),
-        })
-        .select('_id propertyId')
-        .exec();
-      filter._id = {
-        $in: activeAdvertisements.map((ad) => ad.propertyId),
-      };
-    }
-
+    const sort = marketplaceSecondarySort(sortBy);
     const skip = (page - 1) * limit;
+    const agentFields = 'name phone agencyName avatarUrl isVerified';
+    let items: PropertyDocument[];
+    const activePackages = new Map<string, ListingPackage>();
+    let total: number;
 
-    const [items, total] = await Promise.all([
-      this.propertyModel
-        .find(filter)
-        .sort(sort)
-        .skip(skip)
-        .limit(limit)
-        .populate('agentId', 'name phone agencyName avatarUrl isVerified')
-        .exec(),
-      this.propertyModel.countDocuments(filter).exec(),
-    ]);
+    if (this.advertisementModel) {
+      const enabledPackages = await this.enabledListingPackages();
+      const [result] = await this.propertyModel.aggregate<{
+        data: (PropertyDocument & { activePromotionPackage?: ListingPackage | null })[];
+        counts: { total: number }[];
+      }>(
+        rankedMarketplacePipeline({
+          filter, advertisementCollection: this.advertisementModel.collection.name,
+          propertyCollection: this.propertyModel.collection.name,
+          enabledPackages, now: new Date(), sort, skip, limit,
+        }),
+      ).allowDiskUse(true).exec();
+      for (const row of result?.data ?? []) {
+        if (row.activePromotionPackage) activePackages.set(String(row._id), row.activePromotionPackage);
+      }
+      items = result?.data?.length
+        ? await this.propertyModel.populate(result.data.map((row) => this.propertyModel.hydrate(row)), {
+          path: 'agentId', select: agentFields,
+        })
+        : [];
+      total = result?.counts[0]?.total ?? 0;
+    } else {
+      [items, total] = await Promise.all([
+        this.propertyModel.find(filter).sort(sort).skip(skip).limit(limit).populate('agentId', agentFields).exec(),
+        this.propertyModel.countDocuments(filter).exec(),
+      ]);
+    }
     return {
-      data: items.map((property): Record<string, unknown> =>
-        toPublicProperty(property),
-      ),
+      data: items.map((property): Record<string, unknown> => ({
+        ...toPublicProperty(property),
+        activePromotionPackage: activePackages.get(String(property._id)) ?? null,
+      })),
       meta: {
         total,
         page,
@@ -788,25 +808,37 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     if (this.advertisementModel) {
       const advertisement = await this.advertisementModel
         .findOne({ propertyId: property._id })
-        .select('status approvedAt publishedAt expiresAt')
+        .select('status approvedAt publishedAt expiresAt expiredAt creditPromotion')
         .exec();
       const activeListing =
         property.status === PropertyStatus.PUBLISHED &&
         advertisement?.status === PropertyAdvertisementStatus.PUBLISHED &&
-        !this.effectiveAvailability(advertisement).expired;
+        this.getAdvertisementAvailability(advertisement)?.active === true;
       const previouslyPublishedAndUnavailable =
         property.status !== PropertyStatus.PUBLISHED &&
         ['sold', 'rented', 'reserved', 'unavailable'].includes(
           property.inventoryStatus,
         ) &&
         advertisement?.status === PropertyAdvertisementStatus.ENDED &&
-        Boolean(advertisement.approvedAt);
+        Boolean(advertisement.approvedAt) && !advertisement.expiredAt &&
+        this.getAdvertisementAvailability(advertisement)?.expired !== true;
       if (!activeListing && !previouslyPublishedAndUnavailable) {
         throw new NotFoundException(`Property with ID '${id}' not found`);
       }
     }
 
-    return toPublicProperty(property);
+    let activePromotionPackage: ListingPackage | null = null;
+    if (this.advertisementModel) {
+      const advertisement = await this.advertisementModel
+        .findOne({ propertyId: property._id, status: PropertyAdvertisementStatus.PUBLISHED })
+        .select('status publishedAt expiresAt expiredAt creditPromotion')
+        .exec();
+      if (advertisement) {
+        const promotion = listingPromotionState(advertisement, await this.enabledListingPackages(), new Date());
+        activePromotionPackage = promotion?.status === 'active' ? promotion.package : null;
+      }
+    }
+    return { ...toPublicProperty(property), activePromotionPackage };
   }
 
   async getPrivateLocation(
@@ -1548,34 +1580,80 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
       .findOne({
         propertyId: property._id,
         status: PropertyAdvertisementStatus.PUBLISHED,
+        ...activeAdvertisementTimeFilter(),
       })
       .exec();
   }
 
+  private async enabledListingPackages() {
+    const settings = this.listingPackageSettings
+      ? await this.listingPackageSettings.find({ active: true }).select('package cost').lean().exec()
+      : [];
+    return settings.filter((setting) => Number.isSafeInteger(setting.cost) && setting.cost > 0)
+      .map((setting) => setting.package);
+  }
+
+  private managedAvailability(advertisement: PropertyAdvertisementDocument, property: PropertyDocument | null, now = new Date()) {
+    const availability = this.getAdvertisementAvailability(advertisement, now);
+    if (!availability) return null;
+    const available = this.ownedAvailableInventory(advertisement, property) && !property.adminFlagged;
+    let actionUnavailableReason: string | null = null;
+    if (availability.expired) {
+      if (!available || ![PropertyStatus.PUBLISHED, PropertyStatus.AVAILABLE].includes(property.status)) {
+        actionUnavailableReason = 'Only approved, available inventory can be renewed.';
+      } else if (availability.pendingAction !== 'renew') {
+        actionUnavailableReason = 'Only an approved advertisement that expired can be renewed.';
+      } else if ((advertisement.expiredAt && !advertisement.expiryProcessedAt) ||
+                 (advertisement.lastRenewedAt && !advertisement.renewalProcessedAt)) {
+        actionUnavailableReason = 'Expiry is being processed. Try renewing again shortly.';
+      }
+    } else if (availability.pendingAction === 'confirm_availability' && (!available || property.status !== PropertyStatus.PUBLISHED)) {
+      actionUnavailableReason = 'Only active, published inventory can be confirmed.';
+    }
+    return { ...availability, actionUnavailableReason };
+  }
+
+  private ownedAvailableInventory(advertisement: PropertyAdvertisementDocument, property: PropertyDocument | null): property is PropertyDocument {
+    return property !== null && property.inventoryStatus === 'available' &&
+      !property.agentArchived && !property.adminHidden && !property.adminRemoved &&
+      String(advertisement.agentId) === String(property.agentId);
+  }
+
   async findAdvertisementsByAgent(agentId: string) {
     if (!this.advertisementModel) return [];
-    const advertisements = await this.advertisementModel
-      .find({ agentId: new Types.ObjectId(agentId) })
-      .populate('propertyId')
-      .sort({ createdAt: -1 })
-      .exec();
-    return advertisements.map((advertisement) => ({
-      id: String(advertisement._id),
-      propertyId: String(
-        (advertisement.propertyId as unknown as { _id: Types.ObjectId })._id ??
-          advertisement.propertyId,
-      ),
-      agentId: String(advertisement.agentId),
-      status: advertisement.status,
-      submittedAt: advertisement.submittedAt,
-      approvedAt: advertisement.approvedAt,
-      moderationNotes: advertisement.moderationNotes,
-      availability: this.effectiveAvailability(advertisement),
-      createdAt: (
-        advertisement as PropertyAdvertisementDocument & { createdAt?: Date }
-      ).createdAt,
-      property: advertisement.propertyId,
-    }));
+    const [advertisements, enabledPackages] = await Promise.all([
+      this.advertisementModel.find({ agentId: new Types.ObjectId(agentId) })
+        .select('+creditPromotion').populate('propertyId').sort({ createdAt: -1 }).exec(),
+      this.enabledListingPackages(),
+    ]);
+    const now = new Date();
+    return advertisements.map((advertisement) => {
+      const property = advertisement.propertyId as unknown as PropertyDocument | null;
+      const availability = this.managedAvailability(advertisement, property, now);
+      const available = this.ownedAvailableInventory(advertisement, property);
+      const promotion = listingPromotionState(advertisement, enabledPackages, now);
+      return {
+        id: String(advertisement._id),
+        propertyId: String(property?._id ?? advertisement.populated?.('propertyId') ?? ''),
+        agentId: String(advertisement.agentId),
+        status: advertisement.status,
+        submittedAt: advertisement.submittedAt,
+        approvedAt: advertisement.approvedAt,
+        moderationNotes: advertisement.moderationNotes,
+        availability,
+        canResume: available && Boolean(advertisement.approvedAt) &&
+          [PropertyAdvertisementStatus.PAUSED, PropertyAdvertisementStatus.ENDED].includes(advertisement.status) &&
+          !advertisement.expiredAt && !availability?.expired,
+        promotion: promotion ? {
+          package: promotion.package,
+          status: promotion.status === 'active' && (!available || property.adminFlagged ||
+            property.status !== PropertyStatus.PUBLISHED || !(advertisement.approvedAt instanceof Date))
+            ? 'suspended' : promotion.status,
+        } : null,
+        createdAt: (advertisement as PropertyAdvertisementDocument & { createdAt?: Date }).createdAt,
+        property,
+      };
+    });
   }
 
   async submitForAdvertising(
@@ -1667,9 +1745,12 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     ) {
       throw new NotFoundException('Advertisement not found');
     }
+    let firstPublication = false;
     const previousAdvertisementState = {
       status: advertisement.status,
       publishedAt: advertisement.publishedAt,
+      expiresAt: advertisement.expiresAt,
+      nextAvailabilityConfirmationAt: advertisement.nextAvailabilityConfirmationAt,
       pausedAt: advertisement.pausedAt,
       endedAt: advertisement.endedAt,
     };
@@ -1712,7 +1793,13 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     if (status === PropertyAdvertisementStatus.PAUSED) advertisement.pausedAt = new Date();
     if (status === PropertyAdvertisementStatus.ENDED) advertisement.endedAt = new Date();
     if (status === PropertyAdvertisementStatus.PUBLISHED) {
-      advertisement.publishedAt = new Date();
+      if (advertisement.expiredAt || this.getAdvertisementAvailability(advertisement)?.expired) {
+        throw new ConflictException('Renew this expired listing from My Ads.');
+      }
+      if (!advertisement.publishedAt) {
+        Object.assign(advertisement, firstPublicationFields(new Date(), requester.id, requester.role === UserRole.ADMIN ? 'admin' : 'agent'));
+        firstPublication = true;
+      }
       advertisement.pausedAt = undefined;
       advertisement.endedAt = undefined;
     }
@@ -1751,6 +1838,14 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
       } catch (error) {
         advertisement.status = previousAdvertisementState.status;
         advertisement.publishedAt = previousAdvertisementState.publishedAt;
+        advertisement.expiresAt = previousAdvertisementState.expiresAt;
+        advertisement.nextAvailabilityConfirmationAt = previousAdvertisementState.nextAvailabilityConfirmationAt;
+        if (firstPublication) {
+          advertisement.initialPublishedAt = undefined;
+          advertisement.initialPublishedBy = undefined;
+          advertisement.initialPublisherRole = undefined;
+          advertisement.publicationEventPending = undefined;
+        }
         advertisement.pausedAt = previousAdvertisementState.pausedAt;
         advertisement.endedAt = previousAdvertisementState.endedAt;
         try {
@@ -1778,6 +1873,9 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
         false,
         'advertisements',
       );
+    }
+    if (firstPublication) {
+      await this.recordPublication(advertisement);
     }
     return advertisement;
   }
@@ -1902,6 +2000,10 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     if (status !== PropertyStatus.PUBLISHED) {
       await this.revokeActiveLocationShares(property._id, moderatedAt);
     }
+    const currentAdvertisement = status === PropertyStatus.PUBLISHED
+      ? await this.advertisementModel.findOne({ propertyId: property._id }).exec()
+      : null;
+    const firstPublication = status === PropertyStatus.PUBLISHED && !currentAdvertisement?.publishedAt && !currentAdvertisement?.expiresAt;
     const propertyWithDates = property as PropertyDocument & { createdAt?: Date };
     await this.advertisementModel.updateOne(
       { propertyId: property._id },
@@ -1914,7 +2016,9 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
           moderationNotes: notes,
           moderatedBy: new Types.ObjectId(adminId),
           ...(status === PropertyStatus.PUBLISHED
-            ? { approvedAt: moderatedAt, publishedAt: moderatedAt }
+            ? { approvedAt: moderatedAt, ...(firstPublication ? firstPublicationFields(moderatedAt, adminId, 'admin') :
+                currentAdvertisement?.expiresAt && !currentAdvertisement.publishedAt
+                  ? { publishedAt: new Date(currentAdvertisement.expiresAt.getTime() - LISTING_VALIDITY_MS) } : {}) }
             : {}),
         },
         ...(status === PropertyStatus.PUBLISHED
@@ -1927,6 +2031,10 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
       },
       { upsert: true, runValidators: true },
     ).exec();
+    if (firstPublication) {
+      const advertisement = await this.advertisementModel.findOne({ propertyId: property._id }).exec();
+      if (advertisement) await this.recordPublication(advertisement);
+    }
     if (process.env.PUSH_DELIVERY_ENABLED === '1') {
       const approved = status === PropertyStatus.PUBLISHED;
       await this.accountNotifications?.notifyUser(property.agentId, {
@@ -1999,7 +2107,7 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     if (!this.advertisementModel || properties.length === 0) return properties;
     const advertisements = await this.advertisementModel
       .find({ propertyId: { $in: properties.map((property) => property._id) } })
-      .select('propertyId status moderationNotes submittedAt approvedAt publishedAt expiresAt lastAvailabilityConfirmedAt lastAvailabilityConfirmedBy nextAvailabilityConfirmationAt expiredAt')
+      .select('propertyId agentId status moderationNotes submittedAt approvedAt publishedAt expiresAt lastAvailabilityConfirmedAt lastAvailabilityConfirmedBy nextAvailabilityConfirmationAt expiredAt expiryProcessedAt lastRenewedAt renewalProcessedAt')
       .exec();
     const adsByProperty = new Map(
       advertisements.map((ad) => [String(ad.propertyId), ad]),
@@ -2010,7 +2118,7 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
         advertisementStatus: advertisement?.status ?? null,
         advertisementId: advertisement ? String(advertisement._id) : null,
         advertisementNotes: advertisement?.moderationNotes ?? null,
-        availability: advertisement ? this.effectiveAvailability(advertisement) : null,
+        availability: advertisement ? this.managedAvailability(advertisement, property) : null,
       }) as PropertyDocument;
     });
   }
@@ -2024,41 +2132,66 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     dedupeKey: string;
     occurredAt: Date;
     previousDeadline?: Date;
+    previousExpiry?: Date;
     nextDeadline?: Date;
     expiresAt?: Date;
     inventoryStatus?: string;
   }) {
     if (!this.availabilityEventModel) return;
-    await this.availabilityEventModel.updateOne(
-      { advertisementId: input.advertisementId, dedupeKey: input.dedupeKey },
-      {
-        $setOnInsert: {
-          ...input,
-          ...(input.actorId ? { actorId: new Types.ObjectId(String(input.actorId)) } : {}),
+    try {
+      await this.availabilityEventModel.updateOne(
+        { advertisementId: input.advertisementId, dedupeKey: input.dedupeKey },
+        {
+          $setOnInsert: {
+            ...input,
+            ...(input.actorId ? { actorId: new Types.ObjectId(String(input.actorId)) } : {}),
+          },
         },
-      },
-      { upsert: true },
-    ).exec();
+        { upsert: true },
+      ).exec();
+    } catch (error) {
+      if (!(error && typeof error === 'object' && 'code' in error && error.code === 11000)) throw error;
+    }
+  }
+
+  async recordPublication(advertisement: PropertyAdvertisementDocument) {
+    const { initialPublishedAt, initialPublishedBy, initialPublisherRole } = advertisement;
+    if (!initialPublishedAt || !initialPublishedBy || !initialPublisherRole || !this.availabilityEventModel) return;
+    const dates = publicationDates(initialPublishedAt);
+    try {
+      await this.recordAvailabilityEvent({
+        propertyId: advertisement.propertyId, advertisementId: advertisement._id,
+        actorId: initialPublishedBy, actorRole: initialPublisherRole,
+        type: PropertyAvailabilityEventType.PUBLISHED, dedupeKey: 'published',
+        occurredAt: initialPublishedAt, expiresAt: dates.expiresAt, nextDeadline: dates.nextAvailabilityConfirmationAt,
+      });
+      await this.advertisementModel?.updateOne(
+        { _id: advertisement._id, publicationEventPending: true },
+        { $unset: { publicationEventPending: 1 } },
+      ).exec();
+    } catch (error) {
+      this.logger.error('Publication history remains pending', error instanceof Error ? error.stack : undefined);
+    }
   }
 
   async getAvailabilityHistory(
     propertyId: string,
     requester: { id: string; role: string },
   ) {
-    await this.findByIdForManager(propertyId, requester);
+    const property = await this.findByIdForManager(propertyId, requester);
     if (!this.advertisementModel) return { availability: null, history: [] };
-    const advertisement = await this.advertisementModel.findOne({ propertyId }).exec();
+    const advertisement = await this.advertisementModel.findOne({ propertyId: property._id }).exec();
     if (!advertisement) return { availability: null, history: [] };
     const history = this.availabilityEventModel
       ? await this.availabilityEventModel
-          .find({ propertyId: new Types.ObjectId(propertyId) })
+          .find({ propertyId: property._id })
           .sort({ occurredAt: -1, _id: -1 })
           .limit(100)
           .lean()
           .exec()
       : [];
     return {
-      availability: this.effectiveAvailability(advertisement),
+      availability: this.getAdvertisementAvailability(advertisement),
       history: history.map((event) => ({
         id: String(event._id),
         type: event.type,
@@ -2066,6 +2199,7 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
         actorRole: event.actorRole,
         inventoryStatus: event.inventoryStatus ?? null,
         previousDeadline: event.previousDeadline ?? null,
+        previousExpiry: event.previousExpiry ?? null,
         nextDeadline: event.nextDeadline ?? null,
         expiresAt: event.expiresAt ?? null,
         occurredAt: event.occurredAt,
@@ -2081,34 +2215,23 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     if (!this.advertisementModel) {
       throw new ServiceUnavailableException('Advertisement management is unavailable');
     }
-    const advertisement = await this.advertisementModel.findOne({ propertyId }).exec();
+    const advertisement = await this.advertisementModel.findOne({ propertyId: property._id }).exec();
     if (!advertisement || advertisement.status !== PropertyAdvertisementStatus.PUBLISHED) {
       throw new ConflictException('Only a currently published listing can be confirmed.');
     }
-    if (property.inventoryStatus !== 'available') {
-      throw new ConflictException('Only available inventory can be confirmed.');
+    const owner = property.agentId as unknown as { _id?: Types.ObjectId };
+    if (property.status !== PropertyStatus.PUBLISHED || property.inventoryStatus !== 'available' ||
+      property.agentArchived || property.adminHidden || property.adminRemoved || property.adminFlagged ||
+      String(advertisement.agentId) !== String(owner?._id ?? owner)) {
+      throw new ConflictException('Only active, published inventory can be confirmed.');
     }
     const now = new Date();
-    const current = this.effectiveAvailability(advertisement, now);
-    if (current.expired) {
+    const current = this.getAdvertisementAvailability(advertisement, now);
+    if (!current || current.expired) {
       throw new ConflictException('This listing has expired. Renew it before confirming availability.');
     }
-    if (!current.confirmationDue) {
-      if (advertisement.lastAvailabilityConfirmedAt) {
-        await this.recordAvailabilityEvent({
-          propertyId: property._id,
-          advertisementId: advertisement._id,
-          actorId: advertisement.lastAvailabilityConfirmedBy,
-          actorRole: requester.role === UserRole.ADMIN ? 'admin' : 'agent',
-          type: PropertyAvailabilityEventType.CONFIRMED,
-          dedupeKey: `confirmed:${advertisement.lastAvailabilityConfirmedAt.toISOString()}`,
-          occurredAt: advertisement.lastAvailabilityConfirmedAt,
-          nextDeadline: current.nextAvailabilityConfirmationAt,
-          expiresAt: current.expiresAt,
-        });
-      }
-      return { availability: current, duplicate: true };
-    }
+    if (advertisement.confirmationEventPending) await this.recordConfirmation(advertisement);
+    if (current.pendingAction !== 'confirm_availability') return { availability: current, duplicate: true };
     const nextDeadline = new Date(now.getTime() + AVAILABILITY_CONFIRMATION_MS);
     const deadlineFilter = advertisement.nextAvailabilityConfirmationAt
       ? { nextAvailabilityConfirmationAt: advertisement.nextAvailabilityConfirmationAt }
@@ -2117,121 +2240,174 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
       {
         _id: advertisement._id,
         status: PropertyAdvertisementStatus.PUBLISHED,
+        agentId: advertisement.agentId,
         ...deadlineFilter,
-        ...this.activeAdvertisementTimeFilter(now),
+        ...activeAdvertisementTimeFilter(now),
       },
       {
         $set: {
           expiresAt: current.expiresAt,
           lastAvailabilityConfirmedAt: now,
           lastAvailabilityConfirmedBy: new Types.ObjectId(requester.id),
+          lastAvailabilityConfirmerRole: requester.role === UserRole.ADMIN ? 'admin' : 'agent',
+          previousConfirmationDeadline: current.nextAvailabilityConfirmationAt,
+          confirmationEventPending: true,
           nextAvailabilityConfirmationAt: nextDeadline,
         },
+        $unset: { upcomingConfirmationNotifiedAt: 1, confirmationReminderNotifiedAt: 1 },
       },
       { new: true, runValidators: true },
     ).exec();
     if (!updated) {
       const latest = await this.advertisementModel.findById(advertisement._id).exec();
       if (!latest) throw new NotFoundException('Advertisement not found');
-      return { availability: this.effectiveAvailability(latest), duplicate: true };
+      return { availability: this.getAdvertisementAvailability(latest), duplicate: true };
     }
+    await this.recordConfirmation(updated);
+    return { availability: this.getAdvertisementAvailability(updated), duplicate: false };
+  }
+
+  private async recordConfirmation(advertisement: PropertyAdvertisementDocument) {
+    const { lastAvailabilityConfirmedAt, lastAvailabilityConfirmedBy, lastAvailabilityConfirmerRole } = advertisement;
+    if (!lastAvailabilityConfirmedAt || !lastAvailabilityConfirmedBy || !lastAvailabilityConfirmerRole) return;
     await this.recordAvailabilityEvent({
-      propertyId: property._id,
-      advertisementId: updated._id,
-      actorId: requester.id,
-      actorRole: requester.role === UserRole.ADMIN ? 'admin' : 'agent',
+      propertyId: advertisement.propertyId, advertisementId: advertisement._id,
+      actorId: lastAvailabilityConfirmedBy, actorRole: lastAvailabilityConfirmerRole,
       type: PropertyAvailabilityEventType.CONFIRMED,
-      dedupeKey: `confirmed:${now.toISOString()}`,
-      occurredAt: now,
-      previousDeadline: current.nextAvailabilityConfirmationAt,
-      nextDeadline,
-      expiresAt: current.expiresAt,
+      dedupeKey: 'confirmed:' + lastAvailabilityConfirmedAt.toISOString(), occurredAt: lastAvailabilityConfirmedAt,
+      previousDeadline: advertisement.previousConfirmationDeadline,
+      nextDeadline: advertisement.nextAvailabilityConfirmationAt, expiresAt: advertisement.expiresAt,
     });
-    return { availability: this.effectiveAvailability(updated), duplicate: false };
+    await this.advertisementModel?.updateOne(
+      { _id: advertisement._id, lastAvailabilityConfirmedAt }, { $unset: { confirmationEventPending: 1 } },
+    ).exec();
   }
 
   async renewListing(
     propertyId: string,
     requester: { id: string; role: string },
   ) {
+    if (requester.role !== UserRole.AGENT) throw new ForbiddenException('Only the listing owner can renew it.');
     const property = await this.findByIdForManager(propertyId, requester);
     if (!this.advertisementModel) {
       throw new ServiceUnavailableException('Advertisement management is unavailable');
     }
     if (
       property.inventoryStatus !== 'available' ||
-      property.agentArchived || property.adminHidden || property.adminRemoved
+      property.agentArchived || property.adminHidden || property.adminRemoved || property.adminFlagged ||
+      ![PropertyStatus.PUBLISHED, PropertyStatus.AVAILABLE].includes(property.status)
     ) {
-      throw new ConflictException('Only active, available inventory can be renewed.');
+      throw new ConflictException('Only approved, available inventory can be renewed.');
     }
-    const advertisement = await this.advertisementModel.findOne({ propertyId }).exec();
+    const advertisement = await this.advertisementModel.findOne({ propertyId: property._id }).exec();
     if (!advertisement) throw new NotFoundException('Advertisement not found');
     const now = new Date();
-    const current = this.effectiveAvailability(advertisement, now);
-    if (!current.expired) {
-      throw new ConflictException('This listing has not expired.');
+    const current = this.getAdvertisementAvailability(advertisement, now);
+    const owner = property.agentId as unknown as { _id?: Types.ObjectId };
+    if (current?.pendingAction !== 'renew' || String(advertisement.agentId) !== String(owner?._id ?? owner)) {
+      throw new ConflictException('Only an approved advertisement that expired can be renewed.');
     }
-    const publication = this.publicationDates(now);
+    if ((advertisement.expiredAt && !advertisement.expiryProcessedAt) ||
+        (advertisement.lastRenewedAt && !advertisement.renewalProcessedAt)) {
+      throw new ConflictException('Expiry is being processed. Try renewing again shortly.');
+    }
+    if (advertisement.confirmationEventPending) await this.recordConfirmation(advertisement);
+    const publication = publicationDates(now);
     const updated = await this.advertisementModel.findOneAndUpdate(
       {
         _id: advertisement._id,
-        $or: [
-          { expiresAt: { $lte: now } },
-          { expiresAt: { $exists: false }, publishedAt: { $lte: new Date(now.getTime() - LISTING_VALIDITY_MS) } },
-        ],
+        status: advertisement.status,
+        agentId: advertisement.agentId,
+        approvedAt: advertisement.approvedAt,
+        ...(advertisement.expiredAt
+          ? { expiredAt: advertisement.expiredAt, expiryProcessedAt: { $exists: true } }
+          : { expiredAt: { $exists: false } }),
+        ...expiredAdvertisementTimeFilter(now),
       },
       {
         $set: {
           status: PropertyAdvertisementStatus.PUBLISHED,
-          approvedAt: advertisement.approvedAt ?? now,
           ...publication,
+          lastRenewedAt: now,
+          lastRenewedBy: new Types.ObjectId(requester.id),
+          previousRenewalExpiry: current.expiresAt,
+          initialPublishedAt: advertisement.initialPublishedAt ?? current.publishedAt,
         },
         $unset: {
           pausedAt: 1, endedAt: 1, expiredAt: 1, expiryProcessedAt: 1,
           lastAvailabilityConfirmedAt: 1, lastAvailabilityConfirmedBy: 1,
+          lastAvailabilityConfirmerRole: 1, previousConfirmationDeadline: 1, confirmationEventPending: 1,
+          upcomingConfirmationNotifiedAt: 1, confirmationReminderNotifiedAt: 1, upcomingExpiryNotifiedAt: 1,
+          renewalProcessedAt: 1,
         },
       },
       { new: true, runValidators: true },
     ).exec();
     if (!updated) throw new ConflictException('The listing was already renewed.');
-    await this.propertyModel.updateOne(
-      {
-        _id: property._id,
-        inventoryStatus: 'available',
-        agentArchived: { $ne: true }, adminHidden: { $ne: true }, adminRemoved: { $ne: true },
-      },
-      { $set: { status: PropertyStatus.PUBLISHED } },
-    ).exec();
+    await this.reconcileRenewal(updated);
+    return { availability: this.getAdvertisementAvailability(updated) };
+  }
+
+  private async recordExpiry(advertisement: PropertyAdvertisementDocument, expiry: Date) {
     await this.recordAvailabilityEvent({
-      propertyId: property._id,
-      advertisementId: updated._id,
-      actorId: requester.id,
-      actorRole: requester.role === UserRole.ADMIN ? 'admin' : 'agent',
-      type: PropertyAvailabilityEventType.RENEWED,
-      dedupeKey: `renewed:${publication.publishedAt.toISOString()}`,
-      occurredAt: publication.publishedAt,
-      nextDeadline: publication.nextAvailabilityConfirmationAt,
-      expiresAt: publication.expiresAt,
+      propertyId: advertisement.propertyId, advertisementId: advertisement._id, actorRole: 'system',
+      type: PropertyAvailabilityEventType.EXPIRED, dedupeKey: 'expired:' + expiry.toISOString(),
+      occurredAt: expiry, expiresAt: expiry,
     });
-    return { availability: this.effectiveAvailability(updated) };
+    await this.accountNotifications?.notifyUser(advertisement.agentId, {
+      type: 'listing_expired', title: 'Listing expired',
+      message: 'Your property listing expired after 14 days. Review it in My Ads.',
+      link: '/agent/ads', entityType: 'property', entityId: String(advertisement.propertyId),
+      dedupeKey: 'listing-expired:' + advertisement._id + ':' + expiry.toISOString(),
+    }, true);
+  }
+
+  private async reconcileRenewal(advertisement: PropertyAdvertisementDocument) {
+    const { lastRenewedAt, lastRenewedBy, previousRenewalExpiry } = advertisement;
+    if (!lastRenewedAt || !lastRenewedBy || !previousRenewalExpiry) return;
+    // Older expiry workers moved the property back to inventory. Restore only that state.
+    if (advertisement.status === PropertyAdvertisementStatus.PUBLISHED) {
+      await this.propertyModel.updateOne({
+        _id: advertisement.propertyId, agentId: advertisement.agentId, status: PropertyStatus.AVAILABLE,
+        inventoryStatus: 'available', agentArchived: { $ne: true }, adminHidden: { $ne: true },
+        adminRemoved: { $ne: true }, adminFlagged: { $ne: true },
+      }, { $set: { status: PropertyStatus.PUBLISHED } }).exec();
+    }
+    await this.recordExpiry(advertisement, previousRenewalExpiry);
+    await this.recordAvailabilityEvent({
+      propertyId: advertisement.propertyId, advertisementId: advertisement._id, actorRole: 'agent',
+      actorId: lastRenewedBy, type: PropertyAvailabilityEventType.RENEWED,
+      dedupeKey: 'renewed:' + lastRenewedAt.toISOString(), occurredAt: lastRenewedAt,
+      previousExpiry: previousRenewalExpiry, expiresAt: advertisement.expiresAt,
+      nextDeadline: advertisement.nextAvailabilityConfirmationAt,
+    });
+    await this.accountNotifications?.notifyUser(advertisement.agentId, {
+      type: 'listing_renewed', title: 'Listing renewed', message: 'Your listing was renewed for 14 days.',
+      link: '/agent/ads', entityType: 'property', entityId: String(advertisement.propertyId),
+      dedupeKey: 'listing-renewed:' + advertisement._id + ':' + lastRenewedAt.toISOString(),
+    }, true);
+    await this.advertisementModel?.updateOne(
+      { _id: advertisement._id, lastRenewedAt }, { $set: { renewalProcessedAt: new Date() } },
+    ).exec();
   }
 
   async processAvailabilityDeadlines(now = new Date()) {
     if (!this.advertisementModel) return { expired: 0, notified: 0 };
-    const legacyCutoff = new Date(now.getTime() - LISTING_VALIDITY_MS);
+    const expiredTime = expiredAdvertisementTimeFilter(now);
     const expiryCandidates = await this.advertisementModel.find({
+      publishedAt: { $type: 'date' },
       $or: [
-        { status: PropertyAdvertisementStatus.PUBLISHED, expiresAt: { $lte: now } },
-        { status: PropertyAdvertisementStatus.PUBLISHED, expiresAt: { $exists: false }, publishedAt: { $lte: legacyCutoff } },
+        { status: PropertyAdvertisementStatus.PUBLISHED, ...expiredTime },
         { expiredAt: { $lte: now }, expiryProcessedAt: { $exists: false } },
       ],
-    }).limit(200).exec();
+    }).sort({ _id: 1 }).limit(200).exec();
     let expired = 0;
     for (const candidate of expiryCandidates) {
-      const effective = this.effectiveAvailability(candidate, now);
+      const effective = this.getAdvertisementAvailability(candidate, now);
+      if (!effective?.expired) continue;
       const expiredAt = candidate.expiredAt ?? effective.expiresAt;
-      const advertisement = await this.advertisementModel.findOneAndUpdate(
-        { _id: candidate._id, expiryProcessedAt: { $exists: false } },
+      const advertisement = candidate.expiredAt ? candidate : await this.advertisementModel.findOneAndUpdate(
+        { _id: candidate._id, status: PropertyAdvertisementStatus.PUBLISHED, expiredAt: { $exists: false }, ...expiredTime },
         {
           $set: {
             status: PropertyAdvertisementStatus.ENDED,
@@ -2243,58 +2419,75 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
         { new: true },
       ).exec();
       if (!advertisement) continue;
-      await this.propertyModel.updateOne(
-        { _id: advertisement.propertyId, status: PropertyStatus.PUBLISHED },
-        { $set: { status: PropertyStatus.AVAILABLE } },
-      ).exec();
-      await this.recordAvailabilityEvent({
-        propertyId: advertisement.propertyId,
-        advertisementId: advertisement._id,
-        actorRole: 'system',
-        type: PropertyAvailabilityEventType.EXPIRED,
-        dedupeKey: `expired:${effective.expiresAt.toISOString()}`,
-        occurredAt: expiredAt,
-        expiresAt: effective.expiresAt,
-      });
-      await this.accountNotifications?.notifyUser(advertisement.agentId, {
-        type: 'listing_expired', title: 'Listing expired',
-        message: 'Your property listing expired after 14 days. Review and renew it from My Ads.',
-        link: '/agent/ads', entityType: 'property', entityId: String(advertisement.propertyId),
-        dedupeKey: `listing-expired:${advertisement._id}:${effective.expiresAt.toISOString()}`,
-      });
+      await this.recordExpiry(advertisement, expiredAt);
       await this.advertisementModel.updateOne(
-        { _id: advertisement._id, expiryProcessedAt: { $exists: false } },
+        { _id: advertisement._id, expiredAt, expiryProcessedAt: { $exists: false } },
         { $set: { expiryProcessedAt: new Date() } },
       ).exec();
       expired += 1;
     }
 
-    const dueCandidates = await this.advertisementModel.find({
-      status: PropertyAdvertisementStatus.PUBLISHED,
-      $and: [
-        this.activeAdvertisementTimeFilter(now),
-        {
-          $or: [
-            { nextAvailabilityConfirmationAt: { $lte: now } },
-            { nextAvailabilityConfirmationAt: { $exists: false }, publishedAt: { $lte: new Date(now.getTime() - AVAILABILITY_CONFIRMATION_MS) } },
-          ],
-        },
+    const pendingPublications = await this.advertisementModel.find({ publicationEventPending: true }).limit(200).exec();
+    for (const advertisement of pendingPublications) await this.recordPublication(advertisement);
+    const pendingConfirmations = await this.advertisementModel.find({ confirmationEventPending: true }).limit(200).exec();
+    for (const advertisement of pendingConfirmations) await this.recordConfirmation(advertisement);
+    const pendingRenewals = await this.advertisementModel.find({
+      lastRenewedAt: { $exists: true }, renewalProcessedAt: { $exists: false },
+    }).limit(200).exec();
+    for (const advertisement of pendingRenewals) await this.reconcileRenewal(advertisement);
+    const notified = await this.sendAvailabilityReminders(now);
+    return { expired, notified };
+  }
+
+  private async sendAvailabilityReminders(now: Date) {
+    if (!this.advertisementModel || !this.accountNotifications) return 0;
+    const soon = new Date(now.getTime() + CONFIRMATION_REMINDER_LEAD_MS);
+    const tomorrow = new Date(now.getTime() + AVAILABILITY_CONFIRMATION_MS);
+    const nextConfirmation = (deadline: { $gt?: Date; $lte: Date }) => ({
+      $or: [
+        { nextAvailabilityConfirmationAt: deadline },
+        { nextAvailabilityConfirmationAt: { $exists: false }, publishedAt: {
+          $lte: new Date(deadline.$lte.getTime() - AVAILABILITY_CONFIRMATION_MS),
+          ...(deadline.$gt ? { $gt: new Date(deadline.$gt.getTime() - AVAILABILITY_CONFIRMATION_MS) } : {}),
+        } },
       ],
-    }).limit(500).exec();
-    for (const advertisement of dueCandidates) {
-      const availability = this.effectiveAvailability(advertisement, now);
-      const overdue = availability.confirmationOverdue;
-      await this.accountNotifications?.notifyUser(advertisement.agentId, {
-        type: overdue ? 'listing_confirmation_overdue' : 'listing_confirmation_due',
-        title: overdue ? 'Availability confirmation overdue' : 'Is this property still available?',
-        message: overdue
-          ? 'Confirm this listing now or mark it sold, rented, or unavailable.'
-          : 'Please confirm whether this property is still available.',
-        link: '/agent/ads', entityType: 'property', entityId: String(advertisement.propertyId),
-        dedupeKey: `listing-${overdue ? 'overdue' : 'due'}:${advertisement._id}:${availability.nextAvailabilityConfirmationAt.toISOString()}`,
-      });
+    });
+    const reminders = [
+      { marker: 'upcomingConfirmationNotifiedAt', type: 'listing_confirmation_upcoming',
+        title: 'Availability confirmation due soon', message: 'Confirm availability from My Ads.',
+        time: nextConfirmation({ $gt: now, $lte: soon }) },
+      { marker: 'confirmationReminderNotifiedAt', type: 'listing_confirmation_due',
+        title: 'Is this property still available?', message: 'Confirm availability or update inventory from My Ads.',
+        time: nextConfirmation({ $lte: now }) },
+      { marker: 'upcomingExpiryNotifiedAt', type: 'listing_expiry_upcoming',
+        title: 'Listing expires soon', message: 'Review the expiry date in My Ads.',
+        time: { $or: [{ expiresAt: { $lte: tomorrow } },
+          { expiresAt: { $exists: false }, publishedAt: { $lte: new Date(tomorrow.getTime() - LISTING_VALIDITY_MS) } }] } },
+    ];
+    let notified = 0;
+    for (const reminder of reminders) {
+      const candidates = await this.advertisementModel.find({
+        status: PropertyAdvertisementStatus.PUBLISHED, [reminder.marker]: { $exists: false },
+        $and: [activeAdvertisementTimeFilter(now), reminder.time],
+      }).limit(200).exec();
+      for (const ad of candidates) {
+        const availability = this.getAdvertisementAvailability(ad, now);
+        if (!availability?.active) continue;
+        const deadline = reminder.marker === 'upcomingExpiryNotifiedAt'
+          ? availability.expiresAt : availability.nextAvailabilityConfirmationAt;
+        await this.accountNotifications.notifyUser(ad.agentId, {
+          type: reminder.type, title: reminder.title, message: reminder.message,
+          link: '/agent/ads', entityType: 'property', entityId: String(ad.propertyId),
+          dedupeKey: reminder.type + ':' + ad._id + ':' + deadline.toISOString(),
+        }, true);
+        await this.advertisementModel.updateOne({
+          _id: ad._id, status: PropertyAdvertisementStatus.PUBLISHED, publishedAt: ad.publishedAt,
+          nextAvailabilityConfirmationAt: ad.nextAvailabilityConfirmationAt ?? { $exists: false },
+        }, { $set: { [reminder.marker]: now } }).exec();
+        notified += 1;
+      }
     }
-    return { expired, notified: dueCandidates.length };
+    return notified;
   }
 
   async updateStatus(
@@ -2373,6 +2566,7 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
               ],
             }
           : PropertyAdvertisementStatus.PUBLISHED,
+        ...(!allowUnavailable ? activeAdvertisementTimeFilter() : {}),
       })
       .select('_id')
       .lean()

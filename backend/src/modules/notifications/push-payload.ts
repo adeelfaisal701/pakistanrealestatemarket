@@ -17,6 +17,20 @@ const userCategories: Record<string, [string, string]> = {
   'marketplace.requirement_published': ['requirements', 'New buyer requirement match'],
   'marketplace.agent_inquiry': ['updates', 'New property inquiry'],
   'marketplace.listing_updated': ['properties', 'Your listing was updated'],
+  listing_confirmation_upcoming: ['properties', 'Availability confirmation due soon'],
+  listing_confirmation_due: ['properties', 'Listing availability reminder'],
+  listing_expiry_upcoming: ['properties', 'Your listing expires soon'],
+  listing_expired: ['properties', 'Your listing expired'],
+  'verification.submitted': ['updates', 'Verification submitted'],
+  'verification.resubmitted': ['updates', 'Verification resubmitted'],
+  'verification.verified': ['updates', 'Verification approved'],
+  'verification.rejected': ['updates', 'Verification rejected'],
+  'promotion_credit.assignment': ['updates', 'Promotion credits assigned'],
+  'promotion_credit.adjustment': ['updates', 'Promotion credits adjusted'],
+  'promotion_credit.revocation': ['updates', 'Promotion credits revoked'],
+  'promotion_credit.promotion_revoked': ['updates', 'Listing promotion revoked'],
+  'promotion_credit.activation': ['updates', 'Listing promotion activated'],
+  listing_renewed: ['properties', 'Your listing was renewed'],
 };
 
 export function pushPayload(feed: PushFeed, id: string, type: string, jobSummary?: string, pushCategory?: 'advertisements') {

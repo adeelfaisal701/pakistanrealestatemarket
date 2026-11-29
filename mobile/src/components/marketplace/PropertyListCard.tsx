@@ -5,9 +5,10 @@ import { Bath, Bed, ChevronRight, Image as ImageIcon, MapPin, Maximize2 } from '
 import { PropertyContactActions } from '@/components/marketplace/PropertyContactActions';
 import { RemoteImage } from '@/components/marketplace/RemoteImage';
 import { PropertySaveControl } from '@/components/buyer/PropertySaveControl';
+import { PromotionBadge } from '@/components/marketplace/PromotionBadge';
 import { formatLandArea, formatPKR } from '@/features/marketplace/format';
 import { propertyHref } from '@/features/marketplace/routes';
-import type { MarketplaceProperty } from '@/types/marketplace';
+import { promotionPackageLabels, type MarketplaceProperty } from '@/types/marketplace';
 import { marketplace as theme } from '@/theme/marketplace';
 import { colors, fonts, tw } from '@/theme/tokens';
 
@@ -34,6 +35,7 @@ function PropertyListCardInner({ property, savedInList, showContacts }: { proper
         {!showContacts ? <View style={[styles.purpose, property.purpose === 'Sale' ? styles.purposeSale : styles.purposeRent]}>
           <Text style={styles.purposeText}>For {property.purpose}</Text>
         </View> : null}
+        <PromotionBadge promotion={property.activePromotionPackage} />
         <PropertySaveControl propertyId={property.id} title={property.title} savedInList={savedInList} style={styles.save} />
         {showContacts ? (
           <View style={styles.galleryCount}><Text style={styles.galleryCountText}>{formatLandArea(property.areaSize, property.areaUnit)}</Text></View>
@@ -52,7 +54,8 @@ function PropertyListCardInner({ property, savedInList, showContacts }: { proper
         onPress={open}
         style={({ pressed }) => [styles.details, pressed && { opacity: 0.78 }]}
       >
-        {showContacts ? <Text style={styles.listingTag}>{property.isFeatured ? 'Featured' : `For ${property.purpose}`}</Text> : null}
+        {property.activePromotionPackage ? <Text style={styles.listingTag}>{promotionPackageLabels[property.activePromotionPackage]}</Text> :
+          showContacts ? <Text style={styles.listingTag}>For {property.purpose}</Text> : null}
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.price}>{formatPKR(property.price)}</Text>
         <Text numberOfLines={2} style={styles.title}>{property.title}</Text>
 

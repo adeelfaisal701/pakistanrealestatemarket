@@ -1,5 +1,7 @@
 "use client";
 
+import { marketplaceLabel } from '@/lib/marketplace-label';
+
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import {
@@ -246,6 +248,7 @@ export default function AgencyProfileEditPage() {
         <div>
           <p className="text-sm font-semibold text-emerald-400 max-md:text-[#008F68]">Agency workspace</p>
           <h1 className="mt-1 text-2xl font-bold text-white sm:text-3xl max-md:text-[#071B2B]">Edit agency profile</h1>
+          <div className="flex flex-wrap gap-3 text-sm"><Link className="underline" href="/agent/verification">Agent verification</Link><Link className="underline" href="/agent/verification?kind=agency">Agency verification</Link><Link className="underline" href="/agent/promotion-credits?kind=agency">Agency promotion credits</Link></div>
           <p className="mt-2 text-sm text-slate-400 max-md:text-[#64748B]">Manage the shared agency details, gallery, team, and published listings.</p>
         </div>
         <Link href={profileLink} target="_blank" className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:border-emerald-500 sm:self-auto max-md:border-[#E2E8F0] max-md:text-[#0B2538]">
@@ -350,7 +353,7 @@ export default function AgencyProfileEditPage() {
                 {agent.avatarUrl ? <img src={agent.avatarUrl} alt="" className="h-11 w-11 rounded-full object-cover" /> : <span className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-800"><Building2 className="h-5 w-5 text-slate-400" /></span>}
                 <div className="min-w-0 flex-1">
                   <Link href={agentPath(agent)} className="inline-flex items-center gap-1 font-semibold text-white hover:text-emerald-300 max-md:text-[#101D32]">
-                    <span className="truncate">{agent.name}</span>
+                    <span className="truncate">{marketplaceLabel(agent.name)}</span>
                     {agent.isVerified && <BadgeCheck aria-label="Verified agent" className="h-4 w-4 text-emerald-400" />}
                   </Link>
                   {agent.city && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400"><MapPin className="h-3 w-3" />{agent.city}</p>}

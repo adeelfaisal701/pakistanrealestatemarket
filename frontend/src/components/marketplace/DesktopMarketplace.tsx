@@ -2,14 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   ArrowRight,
-  Building,
   Building2,
-  Home,
-  Layers,
   MapPin,
-  Store,
 } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api-client';
 import { fetchPublicProperties } from '@/lib/public-properties';
@@ -26,10 +23,10 @@ import SponsoredSlot from '@/components/promotions/SponsoredSlot';
 
 function PropertyCategories() {
   const categories = [
-    { title: 'Houses', description: 'Find a place to call home', type: 'House', icon: Home },
-    { title: 'Plots', description: 'Explore land and plots', type: 'Plot', icon: Layers },
-    { title: 'Apartments', description: 'Browse flats and apartments', type: 'Apartment', icon: Building },
-    { title: 'Commercial', description: 'Find a space for business', type: 'Commercial', icon: Store },
+    { title: 'Houses', description: 'Find a place to call home', type: 'House', photo: 'houses' },
+    { title: 'Plots', description: 'Explore land and plots', type: 'Plot', photo: 'plots' },
+    { title: 'Apartments', description: 'Browse flats and apartments', type: 'Apartment', photo: 'apartments' },
+    { title: 'Commercial', description: 'Find a space for business', type: 'Commercial', photo: 'commercial' },
   ];
 
   return (
@@ -53,24 +50,19 @@ function PropertyCategories() {
         </div>
 
         <div className="grid grid-cols-4 gap-5">
-          {categories.map((category) => {
-            const Icon = category.icon;
-            return (
-              <Link
-                key={category.type}
-                href={`/properties?propertyType=${category.type}`}
-                className="group flex items-center gap-5 rounded-2xl border border-slate-200 bg-slate-50 p-6 transition-all hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-white hover:shadow-lg"
-              >
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-600 group-hover:text-white">
-                  <Icon className="h-7 w-7" />
-                </span>
-                <span>
-                  <span className="block text-lg font-bold text-slate-900">{category.title}</span>
-                  <span className="mt-1 block text-sm text-slate-500">{category.description}</span>
-                </span>
-              </Link>
-            );
-          })}
+          {categories.map((category) => (
+            <Link
+              key={category.type}
+              href={`/properties?propertyType=${category.type}`}
+              className="group flex items-center gap-5 rounded-2xl border border-slate-200 bg-slate-50 p-6 transition-all hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-white hover:shadow-lg"
+            >
+              <Image src={`/images/property-categories/${category.photo}.webp`} alt="" width={56} height={56} className="h-14 w-14 shrink-0 rounded-2xl object-cover" />
+              <span>
+                <span className="block text-lg font-bold text-slate-900">{category.title}</span>
+                <span className="mt-1 block text-sm text-slate-500">{category.description}</span>
+              </span>
+            </Link>
+          ))}
         </div>
       </div>
     </section>

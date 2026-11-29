@@ -1,5 +1,7 @@
 "use client";
 
+import { marketplaceLabel } from '@/lib/marketplace-label';
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -40,6 +42,7 @@ import { agencyPath, agentPath, propertyPath } from "@/lib/seo/slug";
 import { canonicalListingSearch, listingSearchPath } from "@/lib/seo/listing-search";
 import { Breadcrumbs } from "@/lib/seo/structured-data";
 import SponsoredSlot from "@/components/promotions/SponsoredSlot";
+import { PromotionBadge } from "@/components/marketplace/PromotionBadge";
 
 interface PropertyDetailsClientProps {
   propertyId: string;
@@ -912,6 +915,7 @@ export default function PropertyDetailsClient({
                 )}
               </p>
               <div className="order-2 mb-3 flex flex-wrap gap-2 max-md:mt-3">
+                <PromotionBadge promotion={property.activePromotionPackage} />
                 <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold uppercase text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
                   {property.propertyType}
                 </span>
@@ -1022,7 +1026,7 @@ export default function PropertyDetailsClient({
                   </h2>
                   {agent?.agencyName && (
                     <Link href={agencyPath(agent.agencyName)} className="mt-0.5 block truncate text-xs text-slate-600 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300">
-                      {agent.agencyName}
+                      {marketplaceLabel(agent.agencyName)}
                     </Link>
                   )}
                   {agent?.city && (

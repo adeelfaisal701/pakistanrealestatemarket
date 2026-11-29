@@ -43,6 +43,18 @@ export function pushDestination(reference: PushReference, record: BuyerNotificat
     );
     return resolved.kind === 'route' ? resolved.route : undefined;
   }
+  if (user.role === 'agent' && reference.area === 'marketplace' &&
+      (link === '/agent/verification?kind=agent' || link === '/agent/verification?kind=agency')) {
+    const view = link.endsWith('agency') ? 'agency-verification' : 'verification';
+    const resolved = resolveProtectedDestination({ area: 'agent', view }, context);
+    return resolved.kind === 'route' ? resolved.route : undefined;
+  }
+  if (user.role === 'agent' && reference.area === 'marketplace' &&
+      (link === '/agent/promotion-credits?kind=agent' || link === '/agent/promotion-credits?kind=agency')) {
+    const view = link.endsWith('agency') ? 'agency-promotion-credits' : 'promotion-credits';
+    const resolved = resolveProtectedDestination({ area: 'agent', view }, context);
+    return resolved.kind === 'route' ? resolved.route : undefined;
+  }
   const [root, section, id, action, extra] = link.split('/');
   if (root || extra !== undefined) return;
   if (section === 'projects' && id && action === undefined && id.length <= 160 && projectSlug.test(id)) return projectHref(id);
@@ -51,7 +63,7 @@ export function pushDestination(reference: PushReference, record: BuyerNotificat
   if (id === 'conversations' && action && objectId.test(action) && agentSession?.accountId === user.id) {
     return { pathname: '/agent' as const, params: { view: 'conversation', id: action, agentSession: String(agentSession.version) } };
   }
-  if (action !== undefined || (id !== 'requirements' && id !== 'listings' && id !== 'leads')) return;
+  if (action !== undefined || (id !== 'requirements' && id !== 'listings' && id !== 'leads' && id !== 'ads')) return;
   const resolved = resolveProtectedDestination({ area: 'agent', view: id }, context);
   return resolved.kind === 'route' ? resolved.route : undefined;
 }

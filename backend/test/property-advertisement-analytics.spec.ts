@@ -18,10 +18,13 @@ import {
 } from '../src/modules/properties/schemas/property-analytics-deduplication.schema';
 import { PropertyStatus } from '../src/modules/properties/schemas/property.schema';
 import { buildPropertySearchFilter } from '../src/modules/buyer/buyer-search.utils';
+import { LISTING_VALIDITY_MS, publicationDates } from '../src/modules/properties/property-availability';
 
 function query<T>(value: T) {
   const result: Record<string, unknown> = {
     select: () => result,
+    allowDiskUse: () => result,
+    lean: () => result,
     populate: () => result,
     sort: () => result,
     skip: () => result,
@@ -48,6 +51,10 @@ function makeService(overrides: {
     createdAt: new Date('2026-10-30T09:00:00.000Z'),
   };
   const propertyModel = {
+    collection: { name: 'properties' },
+    hydrate: (row: unknown) => row,
+    aggregate: (_pipeline: import('mongoose').PipelineStage[]) => query([{ data: [property], counts: [{ total: 1 }] }]),
+    populate: async (rows: Record<string, unknown>[]) => rows,
     findById: () => query(property),
     findOne: () => query(property),
     find: (_filter?: unknown) => query([property]),
@@ -56,9 +63,10 @@ function makeService(overrides: {
     findOneAndUpdate: (_filter?: unknown, _update?: Record<string, unknown>) => query(property),
   };
   const advertisementsModel = {
+    collection: { name: 'propertyadvertisements' },
     updateOne: (_filter?: unknown, _update?: Record<string, unknown>) => query({ upsertedCount: 1 }),
     findOne: () => query(null),
-    find: () => query([]),
+    find: (_filter?: unknown) => query([]),
     findOneAndUpdate: (_filter?: unknown, _update?: Record<string, unknown>) => query(null),
     findByIdAndUpdate: () => query(null),
     findById: () => query(null),
@@ -106,6 +114,36 @@ function makeService(overrides: {
   };
 }
 
+test('public Marketplace requires a current published advertisement for each listing', async () => {
+  const state = makeService();
+  let advertisementFilter: Record<string, unknown> | undefined;
+  let propertyFilter: Record<string, unknown> | undefined;
+  state.propertyModel.aggregate = (pipeline) => {
+    const [propertyMatch, lookup] = pipeline as [import('mongoose').PipelineStage.Match, import('mongoose').PipelineStage.Lookup];
+    propertyFilter = propertyMatch.$match;
+    advertisementFilter = (lookup.$lookup.pipeline[0] as import('mongoose').PipelineStage.Match).$match;
+    assert.equal(lookup.$lookup.localField, '_id');
+    assert.equal(lookup.$lookup.foreignField, 'propertyId');
+    assert.deepEqual(advertisementFilter.$expr, { $eq: ['$agentId', '$$owner'] });
+    return query([]);
+  };
+
+  await state.service.findAll({ city: 'Lahore' } as never);
+  assert.equal(advertisementFilter?.status, PropertyAdvertisementStatus.PUBLISHED);
+  const [explicitExpiry, legacyExpiry] = advertisementFilter?.$or as [
+    { expiresAt: { $gt: Date } },
+    { expiresAt: { $exists: boolean }; publishedAt: { $gt: Date } },
+  ];
+  assert.equal(legacyExpiry.expiresAt.$exists, false);
+  assert.equal(
+    explicitExpiry.expiresAt.$gt.getTime() - legacyExpiry.publishedAt.$gt.getTime(),
+    14 * 24 * 60 * 60 * 1000,
+  );
+  assert.equal(advertisementFilter?.expiredAt, null);
+  assert.equal(propertyFilter?.status, PropertyStatus.PUBLISHED);
+  assert.ok(propertyFilter?.['location.city']);
+});
+
 test('public property results expose the persisted lifetime view total', async () => {
   const state = makeService({
     property: {
@@ -118,8 +156,6 @@ test('public property results expose the persisted lifetime view total', async (
       viewsCount: 1247,
     },
   });
-  state.advertisementsModel.find = () =>
-    query([{ _id: new Types.ObjectId(), propertyId: state.propertyId }]);
 
   const response = (await state.service.findAll({} as never)) as {
     data: Array<Record<string, unknown>>;
@@ -140,8 +176,6 @@ test('public property results preserve the stored zero count when an ad has no v
       viewsCount: 0,
     },
   });
-  state.advertisementsModel.find = () =>
-    query([{ _id: new Types.ObjectId(), propertyId: state.propertyId }]);
   const response = (await state.service.findAll({} as never)) as {
     data: Array<Record<string, unknown>>;
   };
@@ -542,6 +576,7 @@ test('listing and activity reads do not upsert legacy advertisements', async () 
   state.advertisementsModel.findOne = () => query({
     status: PropertyAdvertisementStatus.PUBLISHED,
     approvedAt: new Date('2026-10-30T09:00:00.000Z'),
+    publishedAt: new Date(),
   });
 
   await state.service.findAll({ page: 1, limit: 10 } as never);
@@ -556,8 +591,8 @@ test('listing and activity reads do not upsert legacy advertisements', async () 
 test('public property and buyer search filters exclude archived inventory', async () => {
   const state = makeService();
   let publicFilter: Record<string, unknown> | undefined;
-  state.propertyModel.find = (filter: Record<string, unknown>) => {
-    publicFilter = filter;
+  state.propertyModel.aggregate = (pipeline) => {
+    publicFilter = (pipeline[0] as import('mongoose').PipelineStage.Match).$match;
     return query([]);
   };
 
@@ -786,7 +821,7 @@ test('advertisement save failure never marks the property published', async () =
 
 test('property eligibility write failure restores the prior advertisement state', async () => {
   const state = makeService();
-  const previousPublishedAt = new Date('2026-10-30T09:00:00.000Z');
+  const previousPublishedAt = new Date(Date.now() - 60_000);
   const advertisement = {
     _id: new Types.ObjectId(),
     propertyId: state.propertyId,
@@ -1042,3 +1077,184 @@ test('archive and restore require explicit confirmation', async () => {
     /Explicit restore confirmation/,
   );
 });
+
+function availabilityFixture(publishedAt: Date, explicitDates = true) {
+  const state = makeService();
+  Object.assign(state.property, { status: PropertyStatus.PUBLISHED });
+  const ad = {
+    _id: new Types.ObjectId(),
+    agentId: state.agentId,
+    propertyId: state.propertyId,
+    status: PropertyAdvertisementStatus.PUBLISHED,
+    approvedAt: publishedAt,
+    publishedAt,
+    ...(explicitDates ? publicationDates(publishedAt) : {}),
+  };
+  const events = new Map<string, Record<string, unknown>>();
+  const notices = new Set<string>();
+  Object.assign(state.advertisementsModel, {
+    findOne: (filter: { propertyId: unknown }) => {
+      assert.ok(filter.propertyId instanceof Types.ObjectId);
+      assert.ok(filter.propertyId.equals(state.propertyId));
+      return query(ad);
+    },
+  });
+  Object.assign(state.service, {
+    availabilityEventModel: {
+      find: (filter: { propertyId: unknown }) => {
+        assert.ok(filter.propertyId instanceof Types.ObjectId);
+        assert.ok(filter.propertyId.equals(state.propertyId));
+        return query([]);
+      },
+      updateOne: ({ dedupeKey }, { $setOnInsert }) => {
+        if (!events.has(dedupeKey)) events.set(dedupeKey, $setOnInsert);
+        return query({});
+      },
+    },
+    accountNotifications: {
+      notifyUser: async (_userId, notification) => { notices.add(notification.dedupeKey); },
+    },
+  });
+  const owner = { id: String(state.agentId), role: 'agent' };
+  return { ...state, ad, events, notices, owner, id: String(state.propertyId) };
+}
+
+test('immediate publication creates a 14-day advertisement and records the publishing agent', async () => {
+  const state = availabilityFixture(new Date());
+  const property = state.property;
+  class NewProperty {
+    async save() { return property; }
+  }
+  Object.assign(state.service, { propertyModel: NewProperty });
+  let publication;
+  state.advertisementsModel.create = async (values) => {
+    publication = { ...values, _id: state.ad._id };
+    return publication;
+  };
+
+  await state.service.create({} as never, state.owner.id);
+
+  assert.equal(publication.expiresAt.getTime() - publication.publishedAt.getTime(), LISTING_VALIDITY_MS);
+  assert.equal(String(state.events.get('published')?.actorId), state.owner.id);
+});
+
+test('confirmation preserves legacy expiry and a repeated request records one event', async () => {
+  const original = new Date(Date.now() - 2 * 86_400_000);
+  const state = availabilityFixture(original, false);
+  state.advertisementsModel.findOneAndUpdate = (_filter, update) =>
+    query(Object.assign(state.ad, update.$set));
+  const first = await state.service.confirmAvailability(state.id, state.owner);
+  const retry = await state.service.confirmAvailability(state.id, state.owner);
+
+  assert.equal(first.duplicate, false);
+  assert.equal(retry.duplicate, true);
+  assert.equal(retry.availability?.expiresAt.getTime(), original.getTime() + LISTING_VALIDITY_MS);
+  assert.equal(String(retry.availability?.lastAvailabilityConfirmedBy), state.owner.id);
+  assert.equal(state.events.size, 1);
+});
+
+test('expired ads are excluded from public details and remain visible in owner management and admin history', async () => {
+  const state = availabilityFixture(new Date(Date.now() - LISTING_VALIDITY_MS - 60_000), false);
+  Object.assign(state.property, { toObject: () => ({ ...state.property }) });
+  state.advertisementsModel.find = () => query([state.ad]);
+
+  await assert.rejects(state.service.findById(state.id), /not found/);
+  const [managed] = await state.service.findByAgent(state.owner.id);
+  assert.equal((managed as unknown as { availability: { expired: boolean } }).availability.expired, true);
+  assert.equal((await state.service.getAvailabilityHistory(state.id, { id: String(new Types.ObjectId()), role: 'admin' })).availability?.expired, true);
+});
+
+test('only the owner can renew an eligible expired advertisement and requests cannot renew it twice', async () => {
+  const state = availabilityFixture(new Date(Date.now() - LISTING_VALIDITY_MS - 60_000), false);
+  const expiry = state.ad.publishedAt.getTime() + LISTING_VALIDITY_MS;
+  const stranger = { id: String(new Types.ObjectId()), role: 'agent' };
+  await assert.rejects(state.service.renewListing(state.id, stranger), /not found/);
+  await assert.rejects(state.service.renewListing(state.id, { ...stranger, role: 'admin' }), /listing owner/);
+  Object.assign(state.property, { adminFlagged: true });
+  await assert.rejects(state.service.renewListing(state.id, state.owner), /approved, available/);
+  Object.assign(state.property, { adminFlagged: false });
+  state.ad.status = PropertyAdvertisementStatus.REJECTED;
+  await assert.rejects(state.service.renewListing(state.id, state.owner), /approved advertisement/);
+  state.ad.status = PropertyAdvertisementStatus.PUBLISHED;
+  state.advertisementsModel.findOneAndUpdate = (_filter, update) => {
+    if (state.ad.expiresAt && state.ad.expiresAt > new Date()) return query(null);
+    return query(Object.assign(state.ad, update.$set));
+  };
+
+  const attempts = await Promise.allSettled([
+    state.service.renewListing(state.id, state.owner),
+    state.service.renewListing(state.id, state.owner),
+  ]);
+
+  assert.equal(attempts.filter((attempt) => attempt.status === 'fulfilled').length, 1);
+  assert.equal(state.ad.expiresAt?.getTime(), state.ad.publishedAt.getTime() + LISTING_VALIDITY_MS);
+  const renewal = [...state.events.values()].find((event) => event.type === 'renewed');
+  assert.equal((renewal?.previousExpiry as Date).getTime(), expiry);
+  assert.equal(String(renewal?.actorId), state.owner.id);
+  assert.equal(state.notices.size, 2);
+});
+
+test('expiry resumes after interruption and repeated processing keeps one event and notification', async () => {
+  const now = new Date();
+  const state = availabilityFixture(new Date(now.getTime() - LISTING_VALIDITY_MS - 60_000), false);
+  const ad = state.ad as typeof state.ad & { expiredAt?: Date; expiryProcessedAt?: Date };
+  state.advertisementsModel.find = (filter) => query(
+    '$or' in (filter as object) && !ad.expiryProcessedAt ? [ad] : [],
+  );
+  state.advertisementsModel.findOneAndUpdate = (_filter, update) => query(Object.assign(ad, update.$set));
+  let interrupted = false;
+  state.advertisementsModel.updateOne = (_filter, update) => {
+    if (!interrupted) {
+      interrupted = true;
+      throw new Error('Process interrupted before reconciliation marker');
+    }
+    Object.assign(ad, update.$set);
+    return query({});
+  };
+  Object.assign(state.property, { adminHidden: true });
+
+  await assert.rejects(state.service.processAvailabilityDeadlines(now), /interrupted/);
+  assert.equal((await state.service.processAvailabilityDeadlines(now)).expired, 1);
+  assert.equal((await state.service.processAvailabilityDeadlines(now)).expired, 0);
+  assert.equal(ad.status, PropertyAdvertisementStatus.ENDED);
+  assert.equal(ad.expiredAt?.getTime(), ad.publishedAt.getTime() + LISTING_VALIDITY_MS);
+  assert.equal(state.events.size, 1);
+  assert.equal(state.notices.size, 1);
+  assert.equal(state.property.status, PropertyStatus.PUBLISHED);
+  assert.equal(state.property.adminHidden, true);
+});
+
+test('My Ads exposes eligible actions, publication dates and promotion status without private activation fields', async () => {
+  const state = makeService();
+  const publishedAt = new Date(Date.now() - 60_000);
+  const expiresAt = new Date(Date.now() + 60_000);
+  const promotion = {
+    package: 'elite', status: 'active', publishedAt, activatedAt: publishedAt, expiresAt, transactionId: new Types.ObjectId(),
+  };
+  const ad = { _id: new Types.ObjectId(), propertyId: state.property, agentId: state.agentId,
+    status: PropertyAdvertisementStatus.PAUSED, approvedAt: publishedAt, publishedAt, expiresAt, creditPromotion: promotion };
+  Object.assign(state.advertisementsModel, { find: () => query([ad]) });
+  const [paused] = await state.service.findAdvertisementsByAgent(String(state.agentId));
+  assert.equal(paused.canResume, true);
+  assert.equal(paused.availability?.publishedAt, publishedAt);
+  assert.equal(paused.availability?.expiresAt, expiresAt);
+  assert.deepEqual(paused.promotion, { package: 'elite', status: 'suspended' });
+  assert.equal(Object.prototype.hasOwnProperty.call(paused, 'creditPromotion'), false);
+
+  const expiredAt = new Date(Date.now() - 1_000);
+  const expiredAd = { ...ad, status: PropertyAdvertisementStatus.ENDED, expiresAt: expiredAt, expiredAt };
+  Object.assign(state.advertisementsModel, { find: () => query([expiredAd]) });
+  const [processing] = await state.service.findAdvertisementsByAgent(String(state.agentId));
+  assert.equal(processing.canResume, false);
+  assert.equal(processing.availability?.actionUnavailableReason, 'Expiry is being processed. Try renewing again shortly.');
+
+  Object.assign(state.advertisementsModel, { find: () => query([{ ...expiredAd, expiryProcessedAt: new Date() }]) });
+  const [renewable] = await state.service.findAdvertisementsByAgent(String(state.agentId));
+  assert.equal(renewable.availability?.pendingAction, 'renew');
+  assert.equal(renewable.availability?.actionUnavailableReason, null);
+
+  state.property.adminHidden = true;
+  const [hidden] = await state.service.findAdvertisementsByAgent(String(state.agentId));
+  assert.equal(hidden.availability?.actionUnavailableReason, 'Only approved, available inventory can be renewed.');
+}
+);

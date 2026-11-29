@@ -1,3 +1,4 @@
+import { activeAdvertisementTimeFilter } from '../properties/property-availability';
 import {
   BadRequestException,
   Injectable,
@@ -670,7 +671,7 @@ export class BuyerService {
 
   private async activeAdvertisements() {
     return this.advertisementModel
-      .find({ status: PropertyAdvertisementStatus.PUBLISHED })
+      .find({ status: PropertyAdvertisementStatus.PUBLISHED, ...activeAdvertisementTimeFilter() })
       .select('propertyId agentId')
       .lean()
       .exec();

@@ -37,7 +37,7 @@ export class NotificationsService {
     private readonly userModel: Model<User>,
   ) {}
 
-  async notifyUser(userId: string | Types.ObjectId, input: NotifyInput): Promise<void> {
+  async notifyUser(userId: string | Types.ObjectId, input: NotifyInput, retryOnFailure = false): Promise<void> {
     try {
       const recipient = new Types.ObjectId(String(userId));
       await this.notificationModel
@@ -62,6 +62,8 @@ export class NotificationsService {
         )
         .exec();
     } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === 11000) return;
+      if (retryOnFailure) throw error;
       this.logger.warn(
         `Notification delivery failed for type ${input.type}: ${
           error instanceof Error ? error.message : String(error)

@@ -29,17 +29,23 @@ export function useAgentAction(session: AgentSession) {
       const value = await agentMutation(session, key, request);
       if (mounted.current && isCurrentAgentSession(session)) {
         const affected = key === 'notifications' ? ['notifications']
+          : key === 'verification' ? ['verification', 'notifications']
+          : key === 'promotion-credits' ? ['promotion-credits', 'promotion-credit-packages', 'promotion-credit-advertisements', 'promotion-credit-detail', 'notifications', 'ads']
           : key.startsWith('message:') ? ['messages', 'conversation', 'unread', 'inbox']
           : key.startsWith('lead:') || key === 'create-lead' ? ['leads', 'stats', 'crmActivity']
           : key === 'profile' ? ['profile'] : key === 'agency' ? ['agency', 'agency-listings', 'profile']
           : key.startsWith('offer:') ? ['requirements', 'offers', 'eligible']
           : key.startsWith('share:') || key.startsWith('location:') ? ['shares', 'location']
-          : ['listing', 'listings', 'ads', 'analytics', 'activity', 'eligible', 'shares'];
+          : ['listing', 'listings', 'ads', 'analytics', 'activity', 'eligible', 'shares', 'availability-history'];
         const filters = { queryKey: agentKey(session), predicate: (query: { queryKey: readonly unknown[] }) => affected.includes(String(query.queryKey[4])) };
         await client.cancelQueries(filters);
         if (!isCurrentAgentSession(session) || !mounted.current) return;
         success?.(value); setNotice('Saved.');
         void client.invalidateQueries(filters);
+        if (key === 'promotion-credits') {
+          void client.invalidateQueries({ queryKey: ['properties'] });
+          void client.invalidateQueries({ queryKey: ['property'], predicate: query => query.queryKey[2] === 'similar' });
+        }
         if (key.startsWith('listing:') || key === 'save-listing') {
           const id = key.startsWith('listing:') ? key.slice(8) : typeof value === 'string' ? value : undefined;
           if (id) void client.invalidateQueries({ queryKey: ['property', id] });

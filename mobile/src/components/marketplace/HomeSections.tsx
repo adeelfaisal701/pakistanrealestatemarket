@@ -1,3 +1,4 @@
+import { marketplaceLabel } from '@/lib/marketplace-label';
 import { useQuery } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
@@ -9,6 +10,7 @@ import { HomeListingWhatsApp } from '@/components/marketplace/HomeListingWhatsAp
 import { RefreshWarning } from '@/components/marketplace/QueryStates';
 import { RemoteImage } from '@/components/marketplace/RemoteImage';
 import { SponsoredSection } from '@/components/promotions/SponsoredSection';
+import { PromotionBadge } from '@/components/marketplace/PromotionBadge';
 import { useSession } from '@/features/auth/session-store';
 import { fetchFeaturedAgencies, fetchFeaturedAgents, fetchLandingProjects } from '@/features/marketplace/api';
 import { formatLandArea, formatPKR } from '@/features/marketplace/format';
@@ -20,7 +22,7 @@ import { getApiErrorMessage } from '@/lib/api-client';
 import { queryPresentation } from '@/lib/query-presentation';
 import { marketplace } from '@/theme/marketplace';
 import { elevation, fonts, tw } from '@/theme/tokens';
-import type { MarketplaceProperty } from '@/types/marketplace';
+import { promotionPackageLabels, type MarketplaceProperty } from '@/types/marketplace';
 
 const neighborhoods = [
   { label: 'DHA Lahore', area: 'DHA' },
@@ -74,6 +76,7 @@ function FeaturedPropertyCard({ property, width }: { property: MarketplaceProper
         <View pointerEvents="none" style={[styles.mediaBadge, styles.saleBadge]}>
           <Text style={styles.mediaBadgeText}>For {property.purpose}</Text>
         </View>
+        <PromotionBadge promotion={property.activePromotionPackage} />
         <PropertySaveControl propertyId={property.id} title={property.title} style={styles.propertySave} />
         {propertyContactIsAvailable(property.availabilityStatus) ? (
           <Text pointerEvents="none" style={styles.availability}>Available</Text>
@@ -81,6 +84,7 @@ function FeaturedPropertyCard({ property, width }: { property: MarketplaceProper
       </View>
       <View style={styles.cardBody}>
         <Pressable accessibilityRole="link" onPress={open} style={({ pressed }) => [styles.details, pressed && styles.pressed]}>
+          {property.activePromotionPackage && <Text style={styles.metaText}>{promotionPackageLabels[property.activePromotionPackage]}</Text>}
           <Text style={styles.price}>{formatPKR(property.price)}</Text>
           <Text numberOfLines={2} style={styles.cardTitle}>{property.title}</Text>
           {place ? (
@@ -230,7 +234,7 @@ export function FeaturedAgentsSection() {
                     <Text numberOfLines={2} style={styles.directoryName}>{agent.name}</Text>
                     {agent.agencyName ? (
                       <Pressable accessibilityRole="link" onPress={() => router.push(agencyHref(agent.agencyName ?? ''))} style={styles.agentAgency}>
-                        <Text numberOfLines={1} style={styles.metaText}>{agent.agencyName}</Text>
+                        <Text numberOfLines={1} style={styles.metaText}>{marketplaceLabel(agent.agencyName)}</Text>
                       </Pressable>
                     ) : null}
                     {agent.city ? <Text numberOfLines={1} style={styles.metaText}>{agent.city}</Text> : null}
@@ -289,11 +293,12 @@ export function FeaturedAgenciesSection() {
                     style={styles.agencyLogo}
                     containerStyle={[styles.agencyLogo, styles.tonal]}
                     resizeMode="contain"
-                    accessibilityLabel={`${agency.name} logo`}
+                    accessibilityLabel={`${marketplaceLabel(agency.name)} logo`}
                     fallback={<Building2 size={24} color={marketplace.primary} />}
                   />
                   <View style={styles.headingCopy}>
-                    <Text numberOfLines={2} style={styles.directoryName}>{agency.name}</Text>
+                    <Text numberOfLines={2} style={styles.directoryName}>{marketplaceLabel(agency.name)}</Text>
+                    {agency.isVerified && <Text style={styles.metaText}>Verified agency</Text>}
                     <Text style={styles.metaText}>{agency.agentCount} {agency.agentCount === 1 ? 'agent' : 'agents'}</Text>
                   </View>
                 </View>

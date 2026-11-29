@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import apiClient, { getApiErrorMessage, type ApiEnvelope } from "@/lib/api-client";
 
@@ -7,6 +8,7 @@ interface NotificationItem {
   id: string;
   title: string;
   message: string;
+  link?: string;
   readAt: string | null;
 }
 
@@ -55,6 +57,10 @@ export function AgentNotificationPanel() {
             <li key={item.id} className="break-words rounded-lg bg-[#14243B] p-3">
               <p className="font-semibold text-white">{item.title}</p>
               <p className="mt-1">{item.message}</p>
+              {(item.link === "/agent/verification?kind=agent" || item.link === "/agent/verification?kind=agency" ||
+                item.link === "/agent/promotion-credits?kind=agent" || item.link === "/agent/promotion-credits?kind=agency") && (
+                <Link href={item.link} className="mr-3 inline-flex min-h-11 items-center underline" onClick={() => { if (!item.readAt) void markRead(item.id); }}>{item.link.startsWith("/agent/verification") ? "Open verification" : "Open Promotion Credits"}</Link>
+              )}
               {!item.readAt && <button type="button" disabled={!!reading} className="min-h-11 underline" onClick={() => void markRead(item.id)}>{reading === item.id ? "Marking read…" : "Mark read"}</button>}
             </li>
           ))}

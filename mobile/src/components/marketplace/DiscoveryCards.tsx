@@ -1,3 +1,4 @@
+import { marketplaceLabel } from '@/lib/marketplace-label';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { ArrowRight, BadgeCheck, Building2, FileText, MapPin, MessageCircle, Phone, UserRound } from 'lucide-react-native';
@@ -73,7 +74,7 @@ export function AgentDirectoryCard({ agent, spotlight = false }: { agent: Public
         </View>
         <View style={styles.copy}>
           <Text style={styles.name}>{agent.name}</Text>
-          {agent.agencyName ? <Text style={styles.agency}>{agent.agencyName}</Text> : null}
+          {agent.agencyName ? <Text style={styles.agency}>{marketplaceLabel(agent.agencyName)}</Text> : null}
           <Place value={locality} />
           {agent.isVerified ? <Text style={styles.verified}>Verified agent</Text> : null}
         </View>
@@ -91,16 +92,17 @@ export function AgencyDirectoryCard({ agency, spotlight = false }: { agency: Pub
   return (
     <View style={styles.card}>
       {spotlight ? (
-        <Pressable accessibilityRole="link" accessibilityLabel={`Open ${agency.name} profile`} onPress={open} style={styles.agencyCover}>
+        <Pressable accessibilityRole="link" accessibilityLabel={`Open ${marketplaceLabel(agency.name)} profile`} onPress={open} style={styles.agencyCover}>
           <RemoteImage uri={agency.coverImageUrl} style={styles.mediaImage} containerStyle={[styles.mediaImage, styles.coverFallback]} fallback={<Building2 size={38} color={theme.mint} />} />
           {agency.coverImageUrl ? <MediaScrim id="agencyCover" strength={0.7} /> : null}
         </Pressable>
       ) : null}
       <View style={styles.directoryCard}>
-        <Pressable accessibilityRole="link" accessibilityLabel={`View ${agency.name}`} onPress={open} style={styles.identity}>
+        <Pressable accessibilityRole="link" accessibilityLabel={`View ${marketplaceLabel(agency.name)}`} onPress={open} style={styles.identity}>
           <RemoteImage uri={agency.logoUrl} resizeMode="contain" style={styles.logo} containerStyle={styles.logo} fallback={<Text style={styles.initials}>{agency.name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()}</Text>} />
           <View style={styles.copy}>
-            <Text style={styles.name}>{agency.name}</Text>
+            <Text style={styles.name}>{marketplaceLabel(agency.name)}</Text>
+            {agency.isVerified && <Text style={styles.verified}>Verified agency</Text>}
             <Place value={location} />
             <Text style={styles.verified}>{agency.agentCount} {agency.agentCount === 1 ? 'agent' : 'agents'}</Text>
           </View>

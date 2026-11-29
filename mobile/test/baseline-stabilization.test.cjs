@@ -11,6 +11,7 @@ const root = path.resolve(__dirname, '..');
 function load(file, mocks = {}, globals = {}) {
   const filename = path.join(root, file);
   const output = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    fileName: filename,
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText;
   const exports = {};
@@ -94,8 +95,39 @@ test('HTTP is bound to exact profile, host, port, path and explicit opt-in', () 
   assert.throws(() => runtimeConfig(config, { ...env, EXPO_PUBLIC_ALLOW_LOCAL_HTTP_API: '0' }), /HTTPS/);
   assert.throws(() => buildConfig(profile, { ...env, EXPO_PUBLIC_API_BASE_URL: 'http://example.test/api/v1' }));
   assert.throws(() => runtimeConfig(buildConfig(''), env), /HTTPS/);
-  assert.throws(() => runtimeConfig(buildConfig(''), profiles['mobile-test-apk'].env, true), /HTTPS/);
+  assert.equal(runtimeConfig(buildConfig(''), profiles['mobile-test-apk'].env, true).API_BASE_URL,
+    profiles['mobile-test-apk'].env.EXPO_PUBLIC_API_BASE_URL);
   assert.throws(() => runtimeConfig(buildConfig(''), env, true), /HTTPS/);
+});
+
+test('a phone build can bind a new private LAN address without accepting a runtime override', () => {
+  const env = { ...profiles['mobile-test-phone'].env, EXPO_PUBLIC_API_BASE_URL: 'http://172.18.0.15:5000/api/v1' };
+  const config = buildConfig('mobile-test-phone', env);
+  assert.equal(runtimeConfig(config, env).API_BASE_URL, env.EXPO_PUBLIC_API_BASE_URL);
+  assert.throws(() => runtimeConfig(config, profiles['mobile-test-phone'].env), /HTTPS/);
+  for (const url of ['http://10.0.2.2:5000/api/v1', 'http://172.32.0.15:5000/api/v1', 'http://192.168.1.10:5100/api/v1']) {
+    assert.throws(() => buildConfig('mobile-test-phone', { ...env, EXPO_PUBLIC_API_BASE_URL: url }));
+  }
+});
+
+test('mobile failures distinguish unreachable endpoints from HTTP, timeout and client errors', () => {
+  const baseURL = profiles['mobile-test-phone'].env.EXPO_PUBLIC_API_BASE_URL;
+  const API_ORIGIN = new URL(baseURL).origin;
+  const { getApiErrorMessage } = load('src/lib/api-client.ts', {
+    './marketplace-label': {},
+    axios: { create: () => ({ interceptors: { request: { use() {} }, response: { use() {} } } }), isAxiosError: error => error?.isAxiosError },
+    '@/config/env': { API_BASE_URL: baseURL, API_ORIGIN },
+    '@/lib/media-url': {},
+    '@/lib/secure-storage': {},
+  });
+  const message = (error) => getApiErrorMessage({ isAxiosError: true, ...error });
+  assert.match(message({ code: 'ERR_NETWORK', config: { baseURL } }), /192\.168\.43\.8:5000/);
+  assert.match(message({ code: 'ECONNABORTED' }), /too long/);
+  assert.match(message({ response: { status: 401 } }), /Authentication/);
+  assert.match(message({ response: { status: 403 } }), /permission/);
+  assert.match(message({ response: { status: 503 } }), /HTTP 503/);
+  assert.equal(message({ response: { status: 422, data: { message: ['Invalid city'] } } }), 'Invalid city');
+  assert.equal(message({ code: 'ERR_BAD_OPTION_VALUE', message: 'Invalid request option' }), 'Invalid request option');
 });
 
 function nativeStore(overrides = {}) {

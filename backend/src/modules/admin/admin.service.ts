@@ -1,3 +1,4 @@
+import { activeAdvertisementTimeFilter, expiredAdvertisementTimeFilter, LISTING_VALIDITY_MS, firstPublicationFields } from '../properties/property-availability';
 import {
   BadRequestException,
   ConflictException,
@@ -228,6 +229,16 @@ export class AdminService {
     ) {
       throw new BadRequestException('The start date must be on or before the end date.');
     }
+    if (query.expiryStatus) {
+      const now = new Date();
+      const lifecycleFilter = query.expiryStatus === 'expired'
+        ? { $or: [{ expiredAt: { $lte: now } }, { publishedAt: { $type: 'date' }, ...expiredAdvertisementTimeFilter(now) }] }
+        : { status: PropertyAdvertisementStatus.PUBLISHED, ...activeAdvertisementTimeFilter(now) };
+      const matchingAds = this.advertisementModel
+        ? await this.advertisementModel.find(lifecycleFilter).select('propertyId').lean().exec()
+        : [];
+      filter._id = { $in: matchingAds.map((ad) => ad.propertyId) };
+    }
     if (query.status) filter.status = query.status;
     if (query.inventoryStatus) filter.inventoryStatus = query.inventoryStatus;
     if (query.propertyType) filter.propertyType = query.propertyType;
@@ -248,6 +259,11 @@ export class AdminService {
         ...(query.fromDate ? { $gte: new Date(query.fromDate) } : {}),
         ...(query.toDate ? { $lte: new Date(query.toDate) } : {}),
       };
+    }
+    if (query.agentOrAgency?.trim()) {
+      const regex = new RegExp(escapeRegExp(query.agentOrAgency.trim()), 'i');
+      const agents = await this.userModel.find({ role: UserRole.AGENT, $or: [{ name: regex }, { agencyName: regex }] }).select('_id').exec();
+      filter.agentId = { $in: agents.map((agent) => agent._id) };
     }
     if (query.search?.trim()) {
       const regex = new RegExp(escapeRegExp(query.search.trim()), 'i');
@@ -288,21 +304,25 @@ export class AdminService {
     const advertisements = this.advertisementModel && properties.length
       ? await this.advertisementModel
           .find({ propertyId: { $in: properties.map((property) => property._id) } })
-          .select('propertyId status')
+          .select('propertyId status publishedAt approvedAt expiresAt expiredAt nextAvailabilityConfirmationAt lastAvailabilityConfirmedAt lastAvailabilityConfirmedBy')
           .exec()
       : [];
     const advertisementStatuses = new Map(
       advertisements.map((advertisement) => [
         String(advertisement.propertyId),
-        advertisement.status,
+        advertisement,
       ]),
     );
 
     return {
-      items: properties.map((property) => ({
-        ...this.toAdminProperty(property),
-        advertisementStatus: advertisementStatuses.get(String(property._id)) ?? null,
-      })),
+      items: properties.map((property) => {
+        const advertisement = advertisementStatuses.get(String(property._id));
+        return {
+          ...this.toAdminProperty(property),
+          advertisementStatus: advertisement?.status ?? null,
+          availability: advertisement ? this.propertiesService?.getAdvertisementAvailability(advertisement) ?? null : null,
+        };
+      }),
       counts: stats,
       total,
       page,
@@ -1490,6 +1510,7 @@ export class AdminService {
         );
       }
     }
+    const firstPublication = !ad.publishedAt && !ad.expiresAt;
     let status: PropertyAdvertisementStatus;
     switch (body.action) {
       case 'approve':
@@ -1498,7 +1519,8 @@ export class AdminService {
         }
         status = PropertyAdvertisementStatus.PUBLISHED;
         ad.approvedAt = now;
-        ad.publishedAt = now;
+        if (firstPublication) Object.assign(ad, firstPublicationFields(now, adminId, 'admin'));
+        else if (!ad.publishedAt && ad.expiresAt) ad.publishedAt = new Date(ad.expiresAt.getTime() - LISTING_VALIDITY_MS);
         break;
       case 'reject':
         if (ad.status !== PropertyAdvertisementStatus.PENDING_REVIEW) {
@@ -1521,7 +1543,9 @@ export class AdminService {
           throw new BadRequestException('An advertisement must be approved before publishing.');
         }
         status = PropertyAdvertisementStatus.PUBLISHED;
-        ad.publishedAt = now;
+        const expiresAt = ad.expiresAt ?? (ad.publishedAt && new Date(ad.publishedAt.getTime() + LISTING_VALIDITY_MS));
+        if (expiresAt && expiresAt <= now) throw new ConflictException('Renew this expired listing before publishing.');
+        if (firstPublication) Object.assign(ad, firstPublicationFields(now, adminId, 'admin'));
         break;
       case 'unpublish':
       case 'pause':
@@ -1575,6 +1599,9 @@ export class AdminService {
       }
     }
     await ad.save();
+    if (firstPublication && status === PropertyAdvertisementStatus.PUBLISHED) {
+      await this.propertiesService?.recordPublication(ad);
+    }
     if (status === PropertyAdvertisementStatus.REJECTED) {
       await this.propertyModel.updateOne(
         { _id: ad.propertyId },

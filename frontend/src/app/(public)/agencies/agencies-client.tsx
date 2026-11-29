@@ -1,5 +1,7 @@
 "use client";
 
+import { marketplaceLabel } from '@/lib/marketplace-label';
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -161,7 +163,7 @@ export default function PublicAgenciesPage({
               <div className="relative h-52 w-full overflow-hidden bg-slate-900 sm:h-64 md:h-72">
                 <img
                   src={agency.coverImageUrl || DEFAULT_COVER_IMAGE}
-                  alt={`${agency.name} cover`}
+                  alt={`${marketplaceLabel(agency.name)} cover`}
                   className="h-full w-full object-cover object-center"
                   onError={(e) => {
                     if (e.currentTarget.src !== DEFAULT_COVER_IMAGE) {
@@ -180,7 +182,7 @@ export default function PublicAgenciesPage({
                     {agency.logoUrl ? (
                       <img
                         src={agency.logoUrl}
-                        alt={`${agency.name} logo`}
+                        alt={`${marketplaceLabel(agency.name)} logo`}
                         className="h-full w-full rounded-full object-contain"
                       />
                     ) : (
@@ -192,13 +194,14 @@ export default function PublicAgenciesPage({
                   <div className="min-w-0 flex-1 pt-1 sm:pt-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <h1 className="text-2xl font-bold tracking-tight text-[#071B2B] sm:text-3xl dark:text-white break-words">
-                        {agency.name}
+                        {marketplaceLabel(agency.name)}
                       </h1>
                       {agency.isVerified && (
-                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#008F68] text-white shadow-sm" title="Verified agency">
-                          <svg className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#008F68] px-2 py-1 text-xs font-semibold text-white shadow-sm">
+                          <svg aria-hidden="true" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
                             <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                           </svg>
+                          Verified agency
                         </span>
                       )}
                     </div>
@@ -317,7 +320,7 @@ export default function PublicAgenciesPage({
                     </Link>
                     <div className="min-w-0 flex-1">
                       <Link href={agentPath(agent)} className="flex items-center gap-1 font-semibold text-slate-900 hover:text-emerald-700 dark:text-white dark:hover:text-emerald-300">
-                        <span className="truncate">{agent.name}</span>
+                        <span className="truncate">{marketplaceLabel(agent.name)}</span>
                         {agent.isVerified && <BadgeCheck aria-label="Verified agent" className="h-4 w-4 shrink-0 text-emerald-600" />}
                       </Link>
                       {agent.city && <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{agent.city}</p>}
@@ -337,14 +340,14 @@ export default function PublicAgenciesPage({
               <section className="mt-6">
                 <div className="mb-3"><p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Agency photos</p><h2 className="mt-1 text-xl font-bold">Gallery</h2></div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                  {agency.galleryUrls.map((url) => <img key={url} src={url} alt={`${agency.name} gallery`} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />)}
+                  {agency.galleryUrls.map((url) => <img key={url} src={url} alt={`${marketplaceLabel(agency.name)} gallery`} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />)}
                 </div>
               </section>
             )}
 
             <section className="mt-8">
               <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-                <div><p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Published listings</p><h2 className="mt-1 text-2xl font-extrabold">{agency.name} properties</h2></div>
+                <div><p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Published listings</p><h2 className="mt-1 text-2xl font-extrabold">{marketplaceLabel(agency.name)} properties</h2></div>
                 {listings && <p className="text-sm text-slate-500 dark:text-slate-400">{listings.pagination.total} active listings</p>}
               </div>
               {listingsError ? (
@@ -387,7 +390,7 @@ export default function PublicAgenciesPage({
               <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {agencies.map((item) => (
                   <Link key={item.name} href={agencyPath(item.name)} className="rounded-2xl border border-slate-200 bg-white p-5 font-semibold text-slate-900 hover:border-emerald-300 dark:border-slate-800 dark:bg-slate-900 dark:text-white">
-                    <span className="flex items-center gap-3"><Building2 className="h-6 w-6 shrink-0 text-emerald-600" /><span className="min-w-0 truncate">{item.name}</span></span>
+                    <span className="flex items-center gap-3"><Building2 className="h-6 w-6 shrink-0 text-emerald-600" /><span className="min-w-0 truncate">{marketplaceLabel(item.name)}</span></span>
                     <span className="mt-2 block text-sm font-normal text-slate-500 dark:text-slate-400">{item.agentCount} {item.agentCount === 1 ? "agent" : "agents"}{item.locations.length ? ` · ${item.locations.join(", ")}` : ""}</span>
                     <span className="mt-3 inline-flex items-center text-sm font-semibold text-emerald-700 dark:text-emerald-300">View Agency <ArrowLeft className="ml-1 h-4 w-4 rotate-180" /></span>
                   </Link>

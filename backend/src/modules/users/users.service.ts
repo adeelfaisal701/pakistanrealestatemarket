@@ -2,9 +2,12 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
+import { verificationIdentity } from '../verification/verification-identity';
+import { VerificationRequest, type VerificationKind } from '../verification/verification.schema';
 import {
   AgentVerificationStatus,
   User,
@@ -23,6 +26,7 @@ export interface PublicAgencyRecord {
   officeAddresses: string[];
   logoUrl?: string;
   coverImageUrl?: string;
+  isVerified?: boolean;
 }
 
 export interface PublicAgentRecord {
@@ -41,6 +45,7 @@ export class UsersService {
   constructor(
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     @InjectModel(Agency.name) private agencyModel: Model<AgencyDocument>,
+    @Optional() @InjectModel(VerificationRequest.name) private readonly verifications?: Model<VerificationRequest>,
   ) {}
 
   async create(createUserDto: CreateUserDto, passwordHash: string): Promise<UserDocument> {
@@ -136,7 +141,8 @@ export class UsersService {
 
     const agents = await query.lean().exec();
 
-    return agents.map((agent) => this.toPublicAgent(agent, false));
+    const approvals = await this.publicApprovals('agent', agents.map((agent) => agent._id));
+    return agents.map((agent) => this.toPublicAgent(agent, false, approvals));
   }
 
   async findPublicAgent(id: string): Promise<PublicAgentRecord | null> {
@@ -152,7 +158,8 @@ export class UsersService {
       .lean()
       .exec();
 
-    return agent ? this.toPublicAgent(agent) : null;
+    if (!agent) return null;
+    return this.toPublicAgent(agent, true, await this.publicApprovals('agent', [agent._id]));
   }
 
   async findPublicAgencies(): Promise<PublicAgencyRecord[]> {
@@ -224,17 +231,19 @@ export class UsersService {
     if (!visibleAgencies.length) return [];
     const profiles = await this.agencyModel
       .find({ normalizedName: { $in: visibleAgencies.map(({ name }) => normalizeName(name)) } })
-      .select('normalizedName logoUrl coverImageUrl')
+      .select('normalizedName name logoUrl coverImageUrl officeAddress city phone email website')
       .lean()
       .exec();
     const profilesByName = new Map(
       profiles.map((profile) => [profile.normalizedName, profile]),
     );
 
+    const approvals = await this.publicApprovals('agency', profiles.map((profile) => profile._id));
     return visibleAgencies.map((agency) => {
       const profile = profilesByName.get(normalizeName(agency.name));
       return {
         ...agency,
+        ...(profile && approvals.get(String(profile._id)) === verificationIdentity(profile) ? { isVerified: true } : {}),
         ...(profile?.logoUrl ? { logoUrl: profile.logoUrl } : {}),
         ...(profile?.coverImageUrl ? { coverImageUrl: profile.coverImageUrl } : {}),
       };
@@ -245,7 +254,7 @@ export class UsersService {
     const normalizedName = name.trim().replace(/\s+/g, ' ').toLowerCase();
     const agencyRecord = await this.agencyModel
       .findOne({ normalizedName })
-      .select('status')
+      .select('status name officeAddress city phone email website')
       .lean()
       .exec();
     if (
@@ -271,14 +280,19 @@ export class UsersService {
 
     if (agents.length === 0) return null;
 
+    const [agentApprovals, agencyApprovals] = await Promise.all([
+      this.publicApprovals('agent', agents.map((agent) => agent._id)),
+      this.publicApprovals('agency', agencyRecord ? [agencyRecord._id] : []),
+    ]);
     return {
       name: agents[0].agencyName?.trim() || name,
+      ...(agencyRecord && agencyApprovals.get(String(agencyRecord._id)) === verificationIdentity(agencyRecord) ? { isVerified: true } : {}),
       agentCount: agents.length,
       locations: [...new Set(agents.map((agent) => agent.city?.trim()).filter(Boolean))],
       officeAddresses: [
         ...new Set(agents.map((agent) => agent.agencyAddress?.trim()).filter(Boolean)),
       ],
-      agents: agents.map((agent) => this.toPublicAgent(agent)),
+      agents: agents.map((agent) => this.toPublicAgent(agent, true, agentApprovals)),
     };
   }
 
@@ -300,6 +314,13 @@ export class UsersService {
     return agents.map((agent) => String(agent._id));
   }
 
+  private async publicApprovals(kind: VerificationKind, subjectIds: Types.ObjectId[]) {
+    if (!this.verifications || !subjectIds.length) return new Map<string, string>();
+    const requests = await this.verifications.find({ kind, subjectId: { $in: subjectIds }, status: 'verified' })
+      .select('subjectId identityDigest').lean().exec();
+    return new Map(requests.map((request) => [String(request.subjectId), request.identityDigest]));
+  }
+
   private toPublicAgent(agent: {
     _id: unknown;
     name: string;
@@ -310,7 +331,7 @@ export class UsersService {
     avatarUrl?: string | null;
     isVerified?: boolean;
     verificationStatus?: AgentVerificationStatus;
-  }, includePhone = true): PublicAgentRecord {
+  }, includePhone = true, approvals = new Map<string, string>()): PublicAgentRecord {
     return {
       id: String(agent._id),
       name: agent.name,
@@ -322,8 +343,8 @@ export class UsersService {
       ...(agent.city?.trim() ? { city: agent.city.trim() } : {}),
       ...(agent.avatarUrl?.trim() ? { avatarUrl: agent.avatarUrl.trim() } : {}),
       isVerified:
-        agent.isVerified === true &&
-        agent.verificationStatus === AgentVerificationStatus.VERIFIED,
+        approvals.get(String(agent._id)) === verificationIdentity({ name: agent.name }) ||
+        (agent.isVerified === true && agent.verificationStatus === AgentVerificationStatus.VERIFIED),
     };
   }
 }

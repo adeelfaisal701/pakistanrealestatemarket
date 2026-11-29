@@ -1,3 +1,4 @@
+import { marketplaceLabel } from '@/lib/marketplace-label';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -191,7 +192,7 @@ function OfferCard({ requirement, offer, session, busy, onRespond, onStart, deta
     <Text style={styles.body}>Requirement: {requirement.title}</Text>
     <Text style={styles.body}>{offer.message || 'No message included.'}</Text>
     {offer.agent?.name ? <Text style={styles.body}>Agent: {offer.agent.name}</Text> : null}
-    {offer.agent?.agencyName ? <Text style={styles.body}>{offer.agent.agencyName}</Text> : null}
+    {offer.agent?.agencyName ? <Text style={styles.body}>{marketplaceLabel(offer.agent.agencyName)}</Text> : null}
     {offer.agent?.isVerified !== undefined ? <Text style={styles.help}>{offer.agent.isVerified ? 'Verified agent' : 'Agent verification not confirmed'}</Text> : null}
     {offer.createdAt ? <Text style={styles.help}>Submitted {messagingTime(offer.createdAt)}</Text> : null}
     {offer.respondedAt ? <Text style={styles.help}>Responded {messagingTime(offer.respondedAt)}</Text> : null}

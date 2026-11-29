@@ -29,6 +29,10 @@ export class AdminPropertiesQueryDto {
   search?: string;
 
   @IsOptional()
+  @IsString()
+  agentOrAgency?: string;
+
+  @IsOptional()
   @IsEnum(PropertyType)
   propertyType?: PropertyType;
 
@@ -47,6 +51,10 @@ export class AdminPropertiesQueryDto {
   @IsOptional()
   @IsDateString()
   toDate?: string;
+
+  @IsOptional()
+  @IsIn(['active', 'expired'])
+  expiryStatus?: 'active' | 'expired';
 
   /** Moderation-state filter: 'hidden' | 'deactivated' | 'live' */
   @IsOptional()

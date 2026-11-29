@@ -1,4 +1,5 @@
 "use client";
+import { marketplaceLabel } from '@/lib/marketplace-label';
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -70,7 +71,7 @@ export function AdminAgentProfile() {
           <div>
             <h1 className="text-2xl font-bold text-white">{data.agent.name}</h1>
             <p className="mt-1 text-sm text-slate-300">{data.agent.email} · {data.agent.phone || "No phone"}</p>
-            <p className="mt-1 text-sm text-slate-400">{data.agent.agencyName || "No agency affiliation"}{data.agent.city ? ` · ${data.agent.city}` : ""}</p>
+            <p className="mt-1 text-sm text-slate-400">{marketplaceLabel(data.agent.agencyName) || "No agency affiliation"}{data.agent.city ? ` · ${data.agent.city}` : ""}</p>
           </div>
           <div className="flex gap-2">
             <span className="rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-200">{data.agent.isVerified ? "Verified" : "Unverified"}</span>

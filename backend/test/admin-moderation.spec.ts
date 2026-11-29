@@ -242,6 +242,44 @@ test('admin property list returns canonical rent/status/images without exact loc
   assert.equal(returned.advertisementStatus, PropertyAdvertisementStatus.PUBLISHED);
 });
 
+test('admin expiry and agent-or-agency filters intersect before pagination', async () => {
+  const property = makeProperty();
+  const agentId = new Types.ObjectId();
+  const publishedAt = new Date(Date.now() - 15 * 86_400_000);
+  const advertisement = {
+    propertyId: property._id,
+    status: PropertyAdvertisementStatus.ENDED,
+    publishedAt,
+    expiredAt: new Date(publishedAt.getTime() + 14 * 86_400_000),
+  };
+  let propertyFilter: Record<string, unknown>;
+  let expiryFilter: Record<string, unknown>;
+  let agentFilter: Record<string, unknown>;
+  const service = new AdminService(
+    {
+      find: (filter) => { propertyFilter = filter; return makeQuery([property]); },
+      countDocuments: () => makeQuery(1),
+      aggregate: () => makeQuery([]),
+    } as never,
+    { find: (filter) => { agentFilter = filter; return makeQuery([{ _id: agentId }]); } } as never,
+    { getAdvertisementAvailability: () => ({ expired: true }) } as never,
+    {
+      find: (filter) => {
+        if (filter.$or) expiryFilter = filter;
+        return makeQuery([advertisement]);
+      },
+    } as never,
+  );
+
+  const result = await service.getAdminProperties({ page: 1, limit: 30, expiryStatus: 'expired', agentOrAgency: 'Estate' });
+
+  assert.ok(expiryFilter.$or);
+  assert.deepEqual(agentFilter.$or, [{ name: /Estate/i }, { agencyName: /Estate/i }]);
+  assert.deepEqual(propertyFilter._id, { $in: [property._id] });
+  assert.deepEqual(propertyFilter.agentId, { $in: [agentId] });
+  assert.equal(result.items[0].availability?.expired, true);
+});
+
 test('admin hard-delete requires a prior archive/removal state', async () => {
   const harness = makeHardDeleteHarness({ archived: false });
 

@@ -44,11 +44,13 @@ const NAVIGATION: NavItem[] = [
   { name: "My Ads", shortName: "Ads", icon: Megaphone, href: "/agent/ads" },
   { name: "Leads", shortName: "Leads", icon: Users, href: "/agent/leads", badgeKey: "newLeads" },
   { name: "Calls & Messages", shortName: "Calls", icon: Phone, href: "/agent/calls", badgeKey: "unreadConversations" },
+  { name: "Promotion Credits", shortName: "Credits", icon: Megaphone, href: "/agent/promotion-credits" },
+  { name: "Verification", shortName: "Verification", icon: BadgeCheck, href: "/agent/verification" },
   { name: "Agency Profile", shortName: "Agency", icon: Building2, href: "/agent/agency-profile" },
 ];
 
 const MORE_NAVIGATION = NAVIGATION.filter((item) =>
-  ["/agent/leads", "/agent/agency-profile"].includes(item.href),
+  ["/agent/leads", "/agent/agency-profile", "/agent/verification", "/agent/promotion-credits"].includes(item.href),
 );
 
 function isItemActive(pathname: string, href: string): boolean {

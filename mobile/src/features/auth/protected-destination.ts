@@ -46,7 +46,7 @@ export type ProtectedDestination =
   | { area: 'care'; view: 'detail'; id: string }
   | { area: 'technician'; view: 'dashboard' | 'jobs' | 'history' | 'profile' | 'notifications' }
   | { area: 'technician'; view: 'detail'; id: string }
-  | { area: 'agent'; view: 'dashboard' | 'listings' | 'create' | 'ads' | 'leads' | 'agency' | 'requirements' }
+  | { area: 'agent'; view: 'dashboard' | 'listings' | 'create' | 'ads' | 'leads' | 'agency' | 'requirements' | 'verification' | 'agency-verification' | 'promotion-credits' | 'agency-promotion-credits' }
   | { area: 'agent'; view: 'edit'; id: string };
 
 export type ProtectedRole = 'buyer' | 'agent' | 'technician';
@@ -248,7 +248,7 @@ function validDestination(destination: ProtectedDestination): boolean {
         && exactKeys(destination, ['area', 'view']);
     case 'agent':
       if (destination.view === 'edit') return exactKeys(destination, ['area', 'view', 'id']);
-      return ['dashboard', 'listings', 'create', 'ads', 'leads', 'agency', 'requirements'].includes(destination.view)
+      return ['dashboard', 'listings', 'create', 'ads', 'leads', 'agency', 'requirements', 'verification', 'agency-verification', 'promotion-credits', 'agency-promotion-credits'].includes(destination.view)
         && exactKeys(destination, ['area', 'view']);
     default:
       return false;

@@ -11,12 +11,21 @@ export interface ListingInput {
   areaSize: number; areaUnit: string; location: { city: string; area: string }; features?: Features;
   submissionMode?: 'inventory' | 'advertise';
 }
+export interface ListingAvailability {
+  publishedAt?: string; expiresAt: string; lastAvailabilityConfirmedAt: string | null; nextAvailabilityConfirmationAt: string;
+  actionUnavailableReason?: string | null;
+  active: boolean; expired: boolean; confirmationDue: boolean; pendingAction: 'renew' | 'confirm_availability' | null;
+}
+export interface AvailabilityHistory {
+  history: { id: string; type: string; occurredAt: string; actorRole: string; expiresAt: string | null }[];
+}
 export interface Listing extends ListingInput {
   _id: string; id?: string; agentId?: string | { _id: string }; images?: string[]; status: string;
   inventoryStatus?: string; advertisementStatus?: string; advertisementId?: string; agentArchived?: boolean;
+  availability?: ListingAvailability | null; adminFlagged?: boolean;
   adminHidden?: boolean; adminRemoved?: boolean; moderationNotes?: string; advertisementNotes?: string; createdAt?: string;
 }
-export interface Advertisement { id: string; propertyId: string; status: string; approvedAt?: string; moderationNotes?: string; property?: Listing }
+export interface Advertisement { canResume?: boolean; promotion?: { package: string; status: string } | null; availability?: ListingAvailability | null; id: string; propertyId: string; status: string; approvedAt?: string; moderationNotes?: string; property?: Listing }
 export interface Metrics { propertyViews: number; peopleReached: number; callClicks: number; whatsappClicks: number }
 export interface Analytics { totals: Metrics; daily: (Metrics & { date: string })[]; properties: (Metrics & { propertyId: string; propertyTitle: string })[]; definition: string }
 export interface Activity { id: string; title: string; description: string; occurredAt: string; href?: string }

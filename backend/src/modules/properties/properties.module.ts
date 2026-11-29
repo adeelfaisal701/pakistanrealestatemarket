@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
+import { ListingPackageSettings, ListingPackageSettingsSchema } from '../promotions/schemas/listing-credit.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Property, PropertySchema } from './schemas/property.schema';
+import { PropertyAvailabilityEvent, PropertyAvailabilityEventSchema } from './schemas/property-availability-event.schema';
 import {
   PropertyAnalyticsEvent,
   PropertyAnalyticsEventSchema,
@@ -35,6 +37,8 @@ import { SavedSearch, SavedSearchSchema } from '../buyer/schemas/saved-search.sc
     UsersModule,
     MongooseModule.forFeature([
       { name: Property.name, schema: PropertySchema },
+      { name: PropertyAvailabilityEvent.name, schema: PropertyAvailabilityEventSchema },
+      { name: ListingPackageSettings.name, schema: ListingPackageSettingsSchema },
       { name: PropertyAnalyticsEvent.name, schema: PropertyAnalyticsEventSchema },
       {
         name: PropertyAnalyticsDeduplication.name,

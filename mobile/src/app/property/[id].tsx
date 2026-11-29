@@ -274,7 +274,7 @@ function PropertyContent({
   const crumbs = [
     { label: 'Home', href: '/home' },
     { label: 'Properties', href: '/properties' },
-    ...(city ? [{ label: city, href: { pathname: '/properties', params: { city } } }] : []),
+    ...(city ? [{ label: city, href: { pathname: '/properties' as const, params: { city } } }] : []),
   ] as const;
 
   const contactRow = (open: () => void) => (

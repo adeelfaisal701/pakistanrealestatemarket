@@ -4,6 +4,7 @@ import { Document, Types } from 'mongoose';
 export type PropertyAvailabilityEventDocument = PropertyAvailabilityEvent & Document;
 
 export enum PropertyAvailabilityEventType {
+  PUBLISHED = 'published',
   CONFIRMED = 'confirmed',
   INVENTORY_CHANGED = 'inventory_changed',
   RENEWED = 'renewed',
@@ -38,6 +39,9 @@ export class PropertyAvailabilityEvent {
 
   @Prop({ type: Date })
   expiresAt?: Date;
+
+  @Prop({ type: Date })
+  previousExpiry?: Date;
 
   @Prop({ type: Date, required: true, default: Date.now })
   occurredAt: Date;

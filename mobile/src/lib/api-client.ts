@@ -1,3 +1,4 @@
+import { marketplaceDisplayData } from './marketplace-label';
 import { CanceledError, create, isAxiosError, type AxiosInstance, type AxiosRequestConfig } from 'axios';
 import { API_BASE_URL, API_ORIGIN } from '@/config/env';
 import { normalizeLoopbackImageUrls, resolveMediaUrl } from '@/lib/media-url';
@@ -85,6 +86,7 @@ apiClient.interceptors.response.use(
     // Same as the website's response interceptor: loopback/private-network
     // property-image URLs in any response become relative paths.
     normalizeLoopbackImageUrls(response.data);
+    if (response.config?.method === 'get') response.data = marketplaceDisplayData(response.data);
     return response;
   },
   (error) => {
@@ -115,11 +117,24 @@ export function mediaUrl(value: string | null | undefined): string | undefined {
 /** Same messages as the website's getApiErrorMessage. */
 export function getApiErrorMessage(error: unknown): string {
   if (isAxiosError(error)) {
+    const status = error.response?.status;
     const body = error.response?.data as { message?: string | string[] } | undefined;
-    if (Array.isArray(body?.message)) return body.message.join(', ');
-    if (body?.message) return body.message;
+    if (Array.isArray(body?.message)) {
+      const message = body.message.filter((item) => typeof item === 'string' && item.trim()).join(', ');
+      if (message) return message;
+    }
+    if (typeof body?.message === 'string' && body.message.trim()) return body.message;
+    if (status === 401) return 'Authentication is required. Please sign in and try again.';
+    if (status === 403) return 'Your account does not have permission to do this.';
+    if (status === 404) return 'The requested content could not be found.';
+    if (status === 429) return 'Too many requests. Please wait and try again.';
+    if (status && status >= 500) return `The server could not complete the request (HTTP ${status}). Please try again.`;
+    if (status) return `The request failed (HTTP ${status}).`;
+    if (error.code === 'ERR_CANCELED') return 'The request was cancelled.';
     if (isTimeout(error)) return 'The server took too long to respond. Please try again.';
-    if (!error.response) return 'Unable to reach the server. Check your internet connection and try again.';
+    if (error.code === 'ERR_NETWORK' || error.request) {
+      return `No response from ${error.config?.baseURL === API_BASE_URL ? API_ORIGIN : 'the API server'}. Check that the address is reachable from this device.`;
+    }
     return error.message;
   }
   return error instanceof Error ? error.message : 'An unexpected error occurred.';

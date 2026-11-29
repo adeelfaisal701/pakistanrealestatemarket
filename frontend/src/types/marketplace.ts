@@ -46,6 +46,7 @@ export interface MarketplaceProperty {
   status: string;
   availabilityStatus?: string;
   isFeatured?: boolean;
+  activePromotionPackage?: "featured" | "prime" | "elite" | null;
   viewsCount?: number;
   createdAt?: string;
   updatedAt?: string;

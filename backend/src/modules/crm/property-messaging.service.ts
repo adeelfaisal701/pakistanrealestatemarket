@@ -1,3 +1,4 @@
+import { activeAdvertisementTimeFilter } from '../properties/property-availability';
 import {
   BadRequestException,
   ForbiddenException,
@@ -161,6 +162,7 @@ export class PropertyMessagingService {
       .findOne({
         propertyId: property._id,
         status: PropertyAdvertisementStatus.PUBLISHED,
+        ...activeAdvertisementTimeFilter(),
       })
       .select('_id agentId')
       .exec();
@@ -317,6 +319,7 @@ export class PropertyMessagingService {
         propertyId: property._id,
         agentId: property.agentId,
         status: PropertyAdvertisementStatus.PUBLISHED,
+        ...activeAdvertisementTimeFilter(),
       })
       .select('_id agentId')
       .exec();

@@ -6,7 +6,7 @@ import { PROPERTY_CARE_SERVICES } from "@/lib/property-care-services";
 import { countBy, useAdminRequests, useApiGet } from "@/lib/care-data";
 import { cn } from "@/lib/utils";
 import type { MaintenanceListItem, Paginated, TechnicianSummary } from "@/types/maintenance";
-import { BarChart, DonutChart, LineChart, ProgressBar } from "@/components/property-care/Charts";
+import { BarChart, ProgressBar } from "@/components/property-care/Charts";
 import { ErrorBanner, LoadingState } from "@/components/maintenance/MaintenanceShared";
 import { ServiceIcon } from "@/components/property-care/PropertyCareUI";
 import { OpsPageHeader, OpsPanel, OpsStat, SampleDataNote } from "./OpsShell";
@@ -91,18 +91,6 @@ function monthly(items: MaintenanceListItem[], predicate: (item: MaintenanceList
   return months.map(({ label, value }) => ({ label, value }));
 }
 
-/** SAMPLE DATA — illustrative only until reporting endpoints exist. */
-const SAMPLE_REVENUE = [
-  { label: "Jun", value: 182 }, { label: "Jul", value: 214 }, { label: "Aug", value: 248 },
-  { label: "Sep", value: 231 }, { label: "Oct", value: 296 }, { label: "Nov", value: 318 },
-];
-const SAMPLE_SATISFACTION = [
-  { label: "5 stars", value: 62 }, { label: "4 stars", value: 24 }, { label: "3 stars", value: 8 }, { label: "2 stars", value: 4 }, { label: "1 star", value: 2 },
-];
-const SAMPLE_COMPLAINTS = [
-  { label: "Jun", value: 6 }, { label: "Jul", value: 5 }, { label: "Aug", value: 7 }, { label: "Sep", value: 4 }, { label: "Oct", value: 3 }, { label: "Nov", value: 2 },
-];
-
 export function OpsReports() {
   const list = useAdminRequests({ page: 1, limit: 100 }, "reports");
   const technicians = useApiGet<Paginated<TechnicianSummary>>("/admin/maintenance/technicians", { page: 1, limit: 50 });
@@ -161,9 +149,11 @@ export function OpsReports() {
             )}
           </OpsPanel>
 
-          <OpsPanel title="Revenue records (PKR thousands)" action={<SampleTag />}><LineChart dark data={SAMPLE_REVENUE} label="Sample revenue per month" /></OpsPanel>
-          <OpsPanel title="Customer satisfaction" action={<SampleTag />}><DonutChart dark data={SAMPLE_SATISFACTION} label="Sample rating distribution" centerLabel="4.4★" /></OpsPanel>
-          <OpsPanel title="Complaint trend" action={<SampleTag />} className="xl:col-span-2"><BarChart dark data={SAMPLE_COMPLAINTS} label="Sample complaints per month" /></OpsPanel>
+          {["Revenue records (PKR thousands)", "Customer satisfaction", "Complaint trend"].map((title) => (
+            <OpsPanel key={title} title={title} className={title === "Complaint trend" ? "xl:col-span-2" : undefined}>
+              <p className="text-sm text-slate-500">Reporting is currently unavailable.</p>
+            </OpsPanel>
+          ))}
         </div>
       )}
     </div>
@@ -172,8 +162,4 @@ export function OpsReports() {
 
 function LiveTag() {
   return <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300">Live</span>;
-}
-
-function SampleTag() {
-  return <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-300" title="Illustrative sample data — reporting API not built yet">Sample data</span>;
 }

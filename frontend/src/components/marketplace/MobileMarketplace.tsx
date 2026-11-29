@@ -323,12 +323,12 @@ function MobileHero() {
         )}
         <nav aria-label="Property categories" className="mt-auto -mx-1 grid min-h-0 max-h-[145px] w-[calc(100%+0.5rem)] flex-1 grid-cols-3 grid-rows-2 gap-2">
           {[
-            { label: 'Plots', type: 'Plot', icon: '/images/icons/plots.svg' },
-            { label: 'Houses', type: 'House', icon: '/images/icons/houses.svg' },
-            { label: 'Shops', type: 'Commercial', icon: '/images/icons/shops.svg' },
-            { label: 'Commercial', type: 'Commercial', icon: '/images/icons/commercial.svg' },
-            { label: 'Apartments', type: 'Flat', icon: '/images/icons/apartments.svg' },
-            { label: 'Plaza', type: 'Commercial', icon: '/images/icons/plaza.svg' },
+            { label: 'Plots', type: 'Plot', photo: '/images/property-categories/plots.webp' },
+            { label: 'Houses', type: 'House', photo: '/images/property-categories/houses.webp' },
+            { label: 'Shops', type: 'Commercial', photo: '/images/property-categories/shops.webp' },
+            { label: 'Commercial', type: 'Commercial', photo: '/images/property-categories/commercial.webp' },
+            { label: 'Apartments', type: 'Flat', photo: '/images/property-categories/apartments.webp' },
+            { label: 'Plaza', type: 'Commercial', photo: '/images/property-categories/plaza.webp' },
           ].map((category) => (
             <Link
               key={category.label}
@@ -336,11 +336,11 @@ function MobileHero() {
               className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-1 py-1 text-sm font-semibold leading-tight text-white/95 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00B889]"
             >
               <Image
-                src={category.icon}
+                src={category.photo}
                 alt=""
                 width={32}
                 height={32}
-                className="h-8 w-8 object-contain"
+                className="h-8 w-8 rounded-md object-cover"
               />
               <span className="whitespace-nowrap">{category.label}</span>
             </Link>

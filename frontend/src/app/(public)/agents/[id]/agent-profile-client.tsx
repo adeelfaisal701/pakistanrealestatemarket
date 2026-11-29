@@ -1,5 +1,7 @@
 "use client";
 
+import { marketplaceLabel } from '@/lib/marketplace-label';
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -233,7 +235,7 @@ export default function PublicAgentProfilePage({
                         className="mt-2 flex min-w-0 items-center gap-1.5 text-sm font-semibold text-white hover:underline"
                       >
                         <Building2 className="h-4 w-4 shrink-0" />
-                        <span className="truncate">{agent.agencyName}</span>
+                        <span className="truncate">{marketplaceLabel(agent.agencyName)}</span>
                       </Link>
                     )}
                   </div>
@@ -358,7 +360,7 @@ export default function PublicAgentProfilePage({
                         <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-slate-700" />
                         <div className="min-w-0">
                           <h3 className="text-[13px] font-bold text-slate-900">Agency</h3>
-                          <Link href={agencyPath(agent.agencyName)} className="mt-1 block break-words text-xs font-medium text-emerald-700 hover:underline">{agent.agencyName}</Link>
+                          <Link href={agencyPath(agent.agencyName)} className="mt-1 block break-words text-xs font-medium text-emerald-700 hover:underline">{marketplaceLabel(agent.agencyName)}</Link>
                         </div>
                       </div>
                     )}
@@ -551,7 +553,7 @@ export default function PublicAgentProfilePage({
                 </div>
                 <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600 dark:text-slate-300">
                   {agent.city && <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-emerald-600" />{agent.city}</span>}
-                  {agent.agencyName && <Link href={agencyPath(agent.agencyName)} className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 hover:underline dark:text-emerald-300"><Building2 className="h-4 w-4" />{agent.agencyName}</Link>}
+                  {agent.agencyName && <Link href={agencyPath(agent.agencyName)} className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 hover:underline dark:text-emerald-300"><Building2 className="h-4 w-4" />{marketplaceLabel(agent.agencyName)}</Link>}
                 </div>
                 {agent.agencyAddress && <p className="mt-3 text-sm text-slate-600 dark:text-slate-300"><span className="font-semibold text-slate-800 dark:text-slate-100">Office address:</span> {agent.agencyAddress}</p>}
                 {agentPhone && (
@@ -600,7 +602,7 @@ export default function PublicAgentProfilePage({
                 <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
                   <div><dt className="font-semibold text-slate-500 dark:text-slate-400">Office address</dt><dd className="mt-1">{agent.agencyAddress}</dd></div>
                   {agent.city && <div><dt className="font-semibold text-slate-500 dark:text-slate-400">City</dt><dd className="mt-1">{agent.city}</dd></div>}
-                  {agent.agencyName && <div><dt className="font-semibold text-slate-500 dark:text-slate-400">Agency</dt><dd className="mt-1"><Link href={agencyPath(agent.agencyName)} className="text-emerald-700 hover:underline dark:text-emerald-300">{agent.agencyName}</Link></dd></div>}
+                  {agent.agencyName && <div><dt className="font-semibold text-slate-500 dark:text-slate-400">Agency</dt><dd className="mt-1"><Link href={agencyPath(agent.agencyName)} className="text-emerald-700 hover:underline dark:text-emerald-300">{marketplaceLabel(agent.agencyName)}</Link></dd></div>}
                   <div><dt className="font-semibold text-slate-500 dark:text-slate-400">Verification</dt><dd className="mt-1">{agent.isVerified ? "Verified" : "Not verified"}</dd></div>
                 </dl>
               </section>

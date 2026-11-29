@@ -1,3 +1,4 @@
+import { marketplaceDisplayData } from './marketplace-label';
 import axios, { type AxiosInstance, type AxiosResponse } from "axios";
 
 export interface ApiEnvelope<T> {
@@ -95,6 +96,7 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => {
     normalizeLoopbackImageUrls(response.data);
+    if (response.config?.method === 'get') response.data = marketplaceDisplayData(response.data);
     return response;
   },
   (error) => Promise.reject(error)

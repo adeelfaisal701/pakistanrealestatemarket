@@ -1,3 +1,4 @@
+import { marketplaceLabel } from '@/lib/marketplace-label';
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import PublicAgentProfilePage from "./agent-profile-client";
@@ -24,7 +25,7 @@ async function loadAgent(param: string) {
 function agentHeadline(agent: PublicAgent) {
   return [
     `${agent.name} — Real Estate Agent`,
-    agent.agencyName ? ` at ${agent.agencyName}` : "",
+    agent.agencyName ? ` at ${marketplaceLabel(agent.agencyName)}` : "",
     agent.city ? ` in ${agent.city}` : "",
   ].join("");
 }
@@ -41,7 +42,7 @@ export async function generateMetadata({ params }: AgentPageProps): Promise<Meta
   return buildMetadata({
     title: `${agentHeadline(agent)} | Ghar Safar`,
     description: truncateText(
-      `${agent.name} is a ${agent.isVerified ? "verified " : ""}real estate agent${agent.agencyName ? ` with ${agent.agencyName}` : ""}${agent.city ? ` in ${agent.city}` : ""}. View current property listings and contact ${firstName} directly on Ghar Safar.`,
+      `${agent.name} is a ${agent.isVerified ? "verified " : ""}real estate agent${agent.agencyName ? ` with ${marketplaceLabel(agent.agencyName)}` : ""}${agent.city ? ` in ${agent.city}` : ""}. View current property listings and contact ${firstName} directly on Ghar Safar.`,
     ),
     path: agentPath(agent),
     images: agent.avatarUrl ? [{ url: agent.avatarUrl, alt: `${agent.name}, real estate agent` }] : undefined,

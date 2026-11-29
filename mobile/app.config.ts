@@ -2,6 +2,14 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 import testApiBases from './test-api-policy.json' with { type: 'json' };
 
+function isPhoneLanApi(apiBase: string): boolean {
+  const match = /^http:\/\/((?:\d{1,3}\.){3}\d{1,3}):5000\/api\/v1$/.exec(apiBase);
+  if (!match || match[1] === '10.0.2.2') return false;
+  const [first, second] = match[1].split('.').map(Number);
+  return new URL(apiBase).hostname === match[1] &&
+    (first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168));
+}
+
 /**
  * Local HTTP is enabled only for the two isolated mobile test profiles.
  * Production and all other builds remain HTTPS-only.
@@ -26,17 +34,17 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     );
   }
 
-  if (
-    apiBase?.startsWith('http:') &&
-    profile &&
-    (!testProfile || !allowHttp || apiBase !== testApiBases[testProfile])
-  ) {
+  const approvedLocalApi = testProfile && allowHttp && apiBase &&
+    (testApiBases[testProfile] === 'private-lan' ? isPhoneLanApi(apiBase) : apiBase === testApiBases[testProfile])
+    ? apiBase : undefined;
+
+  if ((testProfile && !approvedLocalApi) || (profile && apiBase?.startsWith('http:') && !approvedLocalApi)) {
     throw new Error(
       'This build profile does not permit the configured HTTP API.',
     );
   }
 
-  const isMobileTestBuild = Boolean(testProfile) && allowHttp;
+  const isMobileTestBuild = Boolean(approvedLocalApi);
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim();
 
   return {
@@ -52,6 +60,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     extra: {
       ...config.extra,
       mobileTestProfile: testProfile,
+      mobileTestApiBase: approvedLocalApi,
       nativePushEnabled: Boolean(googleServicesFile),
     },
 

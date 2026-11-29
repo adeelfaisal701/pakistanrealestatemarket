@@ -10,7 +10,6 @@ import {
   Bell,
   Building2,
   ChevronRight,
-  ClipboardList,
   Crown,
   ExternalLink,
   Eye,
@@ -40,13 +39,15 @@ import { currentAgentSession, agentKey, type AgentSession } from '@/features/age
 import { useAgentActive, useAgentRead } from '@/features/agent/hooks';
 import { agentApi, objectId } from '@/features/agent/api';
 import { Card, Choice, Result, TextLine, contact, s, shareText } from './shared';
-import { AgentListings, AgentEditor } from './Listings';
+import { AgentAds, AgentEditor } from './Listings';
 import { AgentLeads, AgentInbox, AgentConversation } from './Messaging';
 import { AgentProfile, AgentAgency, AgentRequirements, AgentLocation } from './Tools';
 import { AgentNotifications } from './AgentNotifications';
+import { Verification } from './Verification';
+import { PromotionCredits } from './PromotionCredits';
 import { RemoteImage } from '@/components/marketplace/RemoteImage';
 import { colors, elevation, fonts, tw } from '@/theme/tokens';
-const views = ['dashboard', 'listings', 'create', 'edit', 'ads', 'leads', 'inbox', 'conversation', 'profile', 'agency', 'requirements', 'location', 'notifications'] as const;
+const views = ['dashboard', 'listings', 'create', 'edit', 'ads', 'leads', 'inbox', 'conversation', 'profile', 'agency', 'requirements', 'location', 'notifications', 'verification', 'agency-verification', 'promotion-credits', 'agency-promotion-credits'] as const;
 export type AgentView = typeof views[number];
 export type OpenAgent = (view: AgentView, id?: string) => void;
 export interface AgentScreenProps { session: AgentSession; active: boolean; open: OpenAgent }
@@ -66,6 +67,7 @@ function Workspace({ session, accountName }: { session: AgentSession; accountNam
   const open: OpenAgent = (view, id) => { if (currentAgentSession() === session) router.push({ pathname: '/agent', params: { view, ...(id ? { id } : {}), agentSession: String(session.version) } }); };
   const props = { session, active, open };
   const unread = useAgentRead(session, ['unread'], agentApi.unread, active, 15000);
+  const notifications = useAgentRead(session, ['notifications'], agentApi.notifications, active && view === 'dashboard', 15000);
   const identity = useAgentRead(session, ['profile'], agentApi.profile, active);
   const navigationStats = useAgentRead(session, ['stats'], agentApi.stats, active);
   const navigate = (destination: AgentView, destinationId?: string) => { setMoreOpen(false); open(destination, destinationId); };
@@ -73,9 +75,9 @@ function Workspace({ session, accountName }: { session: AgentSession; accountNam
   return <SafeAreaView style={styles.screen}>
     <View style={styles.shell}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={fetching > 0} colors={[colors.brand600]} onRefresh={() => { if (active) void client.invalidateQueries({ queryKey: agentKey(session) }); }} />}>
-        {view === 'dashboard' ? <AgentHeader accountName={identity.data?.name ?? accountName} avatarUrl={identity.data?.avatarUrl} unreadCount={unreadCount} onMessages={() => open('inbox')} onProfile={() => open('agency')} /> : null}
+        {view === 'dashboard' ? <AgentHeader accountName={identity.data?.name ?? accountName} avatarUrl={identity.data?.avatarUrl} unreadCount={notifications.data?.unreadCount ?? 0} onNotifications={() => open('notifications')} onProfile={() => open('agency')} /> : null}
         <View style={styles.mainContent}>
-          {view === 'notifications' ? <AgentNotifications {...props} /> : view === 'dashboard' ? <Dashboard {...props} accountName={accountName} /> : view === 'listings' ? <AgentListings {...props} /> : view === 'create' || view === 'edit' ? view === 'edit' && !id ? <TextLine>Open this listing from your current account's collection.</TextLine> : <AgentEditor key={id ?? 'new'} {...props} id={id} /> : view === 'ads' ? <AgentListings {...props} ads /> : view === 'leads' ? <AgentLeads {...props} /> : view === 'inbox' ? <AgentInbox {...props} /> : view === 'conversation' && id ? <AgentConversation key={id} {...props} id={id} /> : view === 'profile' ? <AgentProfile {...props} /> : view === 'agency' ? <AgentAgency {...props} /> : view === 'requirements' ? <AgentRequirements {...props} /> : view === 'location' && id ? <AgentLocation key={id} {...props} id={id} /> : <TextLine>Open this tool from your current account.</TextLine>}
+          {view === 'notifications' ? <AgentNotifications {...props} /> : view === 'verification' || view === 'agency-verification' ? <Verification key={view} {...props} kind={view === 'verification' ? 'agent' : 'agency'} /> : view === 'promotion-credits' || view === 'agency-promotion-credits' ? <PromotionCredits key={view + (id ?? '')} {...props} kind={view === 'promotion-credits' ? 'agent' : 'agency'} advertisementId={id} /> : view === 'dashboard' ? <Dashboard {...props} accountName={accountName} /> : view === 'create' || view === 'edit' ? view === 'edit' && !id ? <TextLine>Open this listing from your current account's collection.</TextLine> : <AgentEditor key={id ?? 'new'} {...props} id={id} /> : view === 'ads' || view === 'listings' ? <AgentAds key={view} {...props} initialSection={view === 'listings' ? 'listings' : 'ads'} /> : view === 'leads' ? <AgentLeads {...props} /> : view === 'inbox' ? <AgentInbox {...props} /> : view === 'conversation' && id ? <AgentConversation key={id} {...props} id={id} /> : view === 'profile' ? <AgentProfile {...props} /> : view === 'agency' ? <AgentAgency {...props} /> : view === 'requirements' ? <AgentRequirements {...props} /> : view === 'location' && id ? <AgentLocation key={id} {...props} id={id} /> : <TextLine>Open this tool from your current account.</TextLine>}
         </View>
       </ScrollView>
       <AgentBottomNavigation view={view} unreadCount={unreadCount} open={navigate} onMore={() => setMoreOpen(true)} />
@@ -87,10 +89,7 @@ function Workspace({ session, accountName }: { session: AgentSession; accountNam
           <View style={styles.sheetHandle} />
           <View style={styles.sheetHeader}><View><Text accessibilityRole="header" style={styles.sheetTitle}>More</Text><Text style={styles.sheetSubtitle}>Agent business tools</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Close More menu" onPress={() => setMoreOpen(false)} style={styles.closeButton}><X size={21} color={tw.slate600} /></Pressable></View>
           <AgentMenuItem label="Leads" icon={Users} active={view === 'leads'} badge={navigationStats.data?.newLeads} onPress={() => navigate('leads')} />
-          <AgentMenuItem label="My Listings" icon={Building2} active={view === 'listings' || view === 'edit' || view === 'location'} onPress={() => navigate('listings')} />
           <AgentMenuItem label="Agency Profile" icon={Building2} active={view === 'agency'} onPress={() => navigate('agency')} />
-          <AgentMenuItem label="Client Requirements" icon={ClipboardList} active={view === 'requirements'} onPress={() => navigate('requirements')} />
-          <AgentMenuItem label="Notifications" icon={Bell} active={view === 'notifications'} onPress={() => navigate('notifications')} />
           <AgentMenuItem label="Profile & Office" icon={UserRound} active={view === 'profile'} onPress={() => navigate('profile')} />
           <View style={styles.sheetDivider} />
           <AgentMenuItem label="Public Marketplace" icon={Home} onPress={() => { setMoreOpen(false); router.push('/home'); }} />
@@ -167,23 +166,23 @@ function WebQuickAction({ label, icon: Icon, onPress }: { label: string; icon: t
 
 function formatPrice(price: number) { return `PKR ${new Intl.NumberFormat('en-PK').format(price)}`; }
 
-function AgentHeader({ accountName, avatarUrl, unreadCount, onMessages, onProfile }: { accountName: string; avatarUrl?: string | null; unreadCount: number; onMessages: () => void; onProfile: () => void }) {
+function AgentHeader({ accountName, avatarUrl, unreadCount, onNotifications, onProfile }: { accountName: string; avatarUrl?: string | null; unreadCount: number; onNotifications: () => void; onProfile: () => void }) {
   return <View style={styles.header}>
     <View style={styles.brand}><Image accessibilityIgnoresInvertColors source={require('../../../assets/ghar-safar-logo.png')} resizeMode="contain" style={styles.logo} /><View style={styles.brandCopy}><Text style={styles.brandName}>Ghar Safar</Text><Text style={styles.brandRole}>Agent CRM</Text></View></View>
     <View style={styles.headerActions}>
-      <Pressable accessibilityRole="button" accessibilityLabel={unreadCount ? `Calls and messages, ${unreadCount} unread conversations` : 'Calls and messages'} onPress={onMessages} style={styles.headerButton}><Bell size={21} color={tw.slate100} />{unreadCount ? <View style={styles.unreadBadge}><Text style={styles.unreadText}>{unreadCount > 9 ? '9+' : unreadCount}</Text></View> : null}</Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'} onPress={onNotifications} style={styles.headerButton}><Bell size={21} color={tw.slate100} />{unreadCount ? <View style={styles.unreadBadge}><Text style={styles.unreadText}>{unreadCount > 9 ? '9+' : unreadCount}</Text></View> : null}</Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Open agency profile" onPress={onProfile} style={styles.headerAvatar}><Text style={styles.headerAvatarText}>{initials(accountName)}</Text>{avatarUrl ? <Image source={{ uri: avatarUrl }} style={styles.headerAvatarImage} accessibilityLabel="" /> : null}<View style={styles.onlineDot} /></Pressable>
     </View>
   </View>;
 }
 
 function AgentBottomNavigation({ view, unreadCount, open, onMore }: { view: AgentView; unreadCount: number; open: OpenAgent; onMore: () => void }) {
-  const moreActive = ['leads', 'listings', 'edit', 'profile', 'agency', 'requirements', 'location'].includes(view);
+  const moreActive = ['leads', 'profile', 'agency', 'requirements'].includes(view);
   return <View accessibilityRole="tablist" style={styles.bottomNav}>
     <NavTab label="Dashboard" icon={Home} active={view === 'dashboard'} onPress={() => open('dashboard')} />
     <NavTab label="Calls" icon={Phone} badge={unreadCount} active={view === 'inbox' || view === 'conversation'} onPress={() => open('inbox')} />
     <Pressable accessibilityRole="button" accessibilityLabel="Add Listing" onPress={() => open('create')} style={styles.addTab}><View style={styles.addButton}><Plus size={28} color={colors.primaryForeground} strokeWidth={2.8} /></View><Text style={styles.addLabel}>Add Listing</Text></Pressable>
-    <NavTab label="My Ads" icon={Megaphone} active={view === 'ads'} onPress={() => open('ads')} />
+    <NavTab label="My Ads" icon={Megaphone} active={view === 'ads' || view === 'listings' || view === 'edit' || view === 'location'} onPress={() => open('ads')} />
     <NavTab label="More" icon={Menu} active={moreActive} onPress={onMore} />
   </View>;
 }

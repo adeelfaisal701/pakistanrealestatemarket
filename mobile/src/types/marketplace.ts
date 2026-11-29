@@ -27,6 +27,9 @@ export interface PropertyFeatureData {
   nearby?: string[];
 }
 
+export type PromotionPackage = "featured" | "prime" | "elite";
+export const promotionPackageLabels: Record<PromotionPackage, string> = { featured: "Featured", prime: "Prime", elite: "Elite" };
+
 export interface MarketplaceProperty {
   id: string;
   title: string;
@@ -46,6 +49,7 @@ export interface MarketplaceProperty {
   status: string;
   availabilityStatus?: string;
   isFeatured?: boolean;
+  activePromotionPackage?: PromotionPackage | null;
   viewsCount?: number;
   createdAt?: string;
   updatedAt?: string;
@@ -72,6 +76,7 @@ export function normalizePublicProperty(
     ...(typeof sourceAgent.city === 'string' ? { city: sourceAgent.city } : {}),
   } : undefined;
 
+  const promotion = property.activePromotionPackage;
   return {
     id: String(property._id),
     title: property.title,
@@ -91,6 +96,7 @@ export function normalizePublicProperty(
     status: property.status,
     availabilityStatus: property.availabilityStatus,
     isFeatured: property.isFeatured,
+    ...(promotion === "featured" || promotion === "prime" || promotion === "elite" ? { activePromotionPackage: promotion } : {}),
     viewsCount: property.viewsCount,
     createdAt: property.createdAt,
     updatedAt: property.updatedAt,

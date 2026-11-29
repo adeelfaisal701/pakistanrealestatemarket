@@ -42,6 +42,7 @@ export interface ManagedAgencyProfileResponse {
 
 export interface PublicAgencyProfileResponse {
   name: string;
+  isVerified?: boolean;
   agentCount: number;
   locations: string[];
   officeAddresses?: string[];

@@ -102,7 +102,7 @@ function profileHarness({ fail = false, current = true } = {}) {
     '@/features/auth/session-store': { useSession: { setState: value => identity.push(value) } },
     '@/features/agent/session': { isCurrentAgentSession: () => current },
     '@/features/agent/api': { agentApi: { profile: async () => profile }, multipart: async (...args) => { writes.push(args); if (fail) throw Error('Server rejected update'); } },
-    '@/features/agent/hooks': { useAgentRead: () => ({ data: profile }), useAgentAction: () => ({ busy: false, error: '', notice: '', setError: text => errors.push(text), run: (_key, request, done) => { task = request(new AbortController().signal).then(done).catch(e => errors.push(e.message)); return task; } }) } });
+    '@/features/agent/hooks': { useAgentRead: (_session, key) => key[0] === 'verification' ? { data: { eligible: true, status: 'not_submitted' } } : { data: profile }, useAgentAction: () => ({ busy: false, error: '', notice: '', setError: text => errors.push(text), run: (_key, request, done) => { task = request(new AbortController().signal).then(done).catch(e => errors.push(e.message)); return task; } }) } });
   const { AgentProfile } = h.load('src/components/agent/Tools.tsx');
   const render = () => h.render(AgentProfile, { session: { accountId: id, version: 1 }, active: true });
   return { ...h, render, writes, identity, errors, task: () => task };
@@ -191,7 +191,7 @@ function agencyUiHarness(options = {}) {
   const h = uiHarness({
     'react-native': confirmedNative,
     '@/features/agent/api': { agentApi },
-    '@/features/agent/hooks': { useAgentRead: (_session, key) => { if (key[0] === 'agency') return agencyQuery; pageReads.push(key[2]); return pages[key[2]]; }, useAgentAction: () => action },
+    '@/features/agent/hooks': { useAgentRead: (_session, key) => { if (key[0] === 'agency') return agencyQuery; if (key[0] === 'verification') return { data: { eligible: true, status: 'not_submitted' } }; if (key[0] === 'public-agency-verification') return {}; pageReads.push(key[2]); return pages[key[2]]; }, useAgentAction: () => action },
     '@/features/auth/roles': { sessionUserFromProfile: value => ({ id: value._id, role: 'agent', profileComplete: true }) },
     '@/features/auth/session-store': { useSession: { setState: value => identities.push(value) } },
     './Media': { pickImages: async () => [{ uri: 'file://gallery.jpg', name: 'gallery.jpg', type: 'image/jpeg', size: 100 }] },

@@ -1,4 +1,5 @@
 "use client";
+import { marketplaceLabel } from '@/lib/marketplace-label';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -257,7 +258,7 @@ export function BuyerInquiries() {
                   {selected.property.images?.[0] && <img src={selected.property.images[0]} alt="" className="h-14 w-16 rounded-lg object-cover" />}
                   <div className="min-w-0">
                     <h2 className="truncate font-semibold text-slate-900 dark:text-white">{selected.property.title}</h2>
-                    <p className="mt-1 text-xs text-slate-500">{selected.agent?.name || "Property agent"}{selected.agent?.agencyName ? ` · ${selected.agent.agencyName}` : ""}</p>
+                    <p className="mt-1 text-xs text-slate-500">{selected.agent?.name || "Property agent"}{selected.agent?.agencyName ? ` · ${marketplaceLabel(selected.agent.agencyName)}` : ""}</p>
                     <p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3 w-3" />{[selected.property.location?.area, selected.property.location?.city].filter(Boolean).join(", ")} · {formatPrice(selected.property.price)}</p>
                   </div>
                 </div>

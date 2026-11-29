@@ -1,5 +1,7 @@
 "use client";
 
+import { marketplaceLabel } from '@/lib/marketplace-label';
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Building2, RefreshCw, Search } from "lucide-react";
@@ -86,7 +88,7 @@ export function AdminAgencyDirectory() {
             <article key={agency.name} className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
               <header className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-bold text-white">{agency.name}</h2>
+                  <h2 className="font-bold text-white">{marketplaceLabel(agency.name)}</h2>
                   <p className="mt-1 text-xs text-slate-400">{agency.agentCount} agents · {agency.verifiedAgentCount} verified · {agency.suspendedAgentCount} suspended</p>
                 </div>
                 <Building2 className="h-5 w-5 text-rose-300" />
@@ -95,7 +97,7 @@ export function AdminAgencyDirectory() {
                 {agency.agents.map((agent) => (
                   <li key={agent.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                     <div>
-                      <p className="font-semibold text-slate-200">{agent.name}</p>
+                      <p className="font-semibold text-slate-200">{marketplaceLabel(agent.name)}</p>
                       <p className="text-xs text-slate-400">{agent.email}{agent.city ? ` · ${agent.city}` : ""}</p>
                     </div>
                     <div className="flex items-center gap-2">

@@ -1,4 +1,5 @@
 "use client";
+import { marketplaceLabel } from '@/lib/marketplace-label';
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -15,6 +16,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import apiClient, { getApiErrorMessage, type ApiEnvelope } from "@/lib/api-client";
+
+import { ListingAvailability, type ListingAvailabilitySummary } from "@/components/crm/ListingAvailability";
 
 type PropertyStatus =
   | "draft"
@@ -38,6 +41,7 @@ interface AdminProperty {
   images: string[];
   status: PropertyStatus;
   advertisementStatus?: string | null;
+  availability?: ListingAvailabilitySummary | null;
   inventoryStatus?: string;
   adminHidden?: boolean;
   adminRemoved?: boolean;
@@ -126,6 +130,8 @@ export function PropertyModerationGrid({ initialSearch = "" }: { initialSearch?:
   const [propertyTypeFilter, setPropertyTypeFilter] = useState("");
   const [purposeFilter, setPurposeFilter] = useState("");
   const [inventoryFilter, setInventoryFilter] = useState("");
+  const [agentOrAgency, setAgentOrAgency] = useState("");
+  const [expiryStatus, setExpiryStatus] = useState("");
   const [moderationFilter, setModerationFilter] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -154,6 +160,8 @@ export function PropertyModerationGrid({ initialSearch = "" }: { initialSearch?:
             ...(propertyTypeFilter ? { propertyType: propertyTypeFilter } : {}),
             ...(purposeFilter ? { purpose: purposeFilter } : {}),
             ...(inventoryFilter ? { inventoryStatus: inventoryFilter } : {}),
+            ...(agentOrAgency.trim() ? { agentOrAgency: agentOrAgency.trim() } : {}),
+            ...(expiryStatus ? { expiryStatus } : {}),
             ...(moderationFilter ? { moderationFilter } : {}),
             ...(fromDate ? { fromDate: new Date(`${fromDate}T00:00:00`).toISOString() } : {}),
             ...(toDate ? { toDate: new Date(`${toDate}T23:59:59.999`).toISOString() } : {}),
@@ -175,7 +183,7 @@ export function PropertyModerationGrid({ initialSearch = "" }: { initialSearch?:
     } finally {
       setLoading(false);
     }
-  }, [fromDate, inventoryFilter, moderationFilter, propertyTypeFilter, purposeFilter, searchQuery, toDate]);
+  }, [agentOrAgency, expiryStatus, fromDate, inventoryFilter, moderationFilter, propertyTypeFilter, purposeFilter, searchQuery, toDate]);
 
   useEffect(() => {
     void loadProperties(page, statusFilter);
@@ -327,6 +335,16 @@ export function PropertyModerationGrid({ initialSearch = "" }: { initialSearch?:
             </select>
           </label>
           <label className="space-y-1 text-xs text-slate-400">
+            Agent or agency
+            <input value={agentOrAgency} onChange={(event) => { setPage(1); setAgentOrAgency(event.target.value); }} className="min-h-10 w-full rounded-lg border border-slate-700 bg-slate-800 px-2 text-sm text-white" />
+          </label>
+          <label className="space-y-1 text-xs text-slate-400">
+            Listing validity
+            <select value={expiryStatus} onChange={(event) => { setPage(1); setExpiryStatus(event.target.value); }} className="min-h-10 w-full rounded-lg border border-slate-700 bg-slate-800 px-2 text-sm text-white">
+              <option value="">Any validity</option><option value="active">Active</option><option value="expired">Expired</option>
+            </select>
+          </label>
+          <label className="space-y-1 text-xs text-slate-400">
             Listed from
             <input type="date" value={fromDate} onChange={(event) => { setPage(1); setFromDate(event.target.value); }} className="min-h-10 w-full rounded-lg border border-slate-700 bg-slate-800 px-2 text-sm text-white" />
           </label>
@@ -468,7 +486,7 @@ export function PropertyModerationGrid({ initialSearch = "" }: { initialSearch?:
                   </div>
                   <p className="text-xs text-slate-400">
                     Agent: {property.agent?.name ?? "Unknown agent"}
-                    {property.agent?.agencyName ? ` · ${property.agent.agencyName}` : ""}
+                    {property.agent?.agencyName ? ` · ${marketplaceLabel(property.agent.agencyName)}` : ""}
                   </p>
                   <p className="text-xs text-slate-500">Submitted {formatDate(property.createdAt)}</p>
 
@@ -481,6 +499,7 @@ export function PropertyModerationGrid({ initialSearch = "" }: { initialSearch?:
                       <p className="text-xs text-slate-400">
                         Bedrooms: {property.features?.bedrooms ?? "—"} · Bathrooms: {property.features?.bathrooms ?? "—"} · Parking: {property.features?.parkingSpaces ?? "—"}
                       </p>
+                      <ListingAvailability propertyId={property.id} availability={property.availability} />
                       {property.moderationNotes && (
                         <p className="text-xs text-amber-300">Moderation note: {property.moderationNotes}</p>
                       )}

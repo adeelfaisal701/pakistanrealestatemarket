@@ -2,11 +2,12 @@ import { useRouter } from 'expo-router';
 import { Building2, MapPin, Maximize2 } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PropertySaveControl } from '@/components/buyer/PropertySaveControl';
+import { PromotionBadge } from '@/components/marketplace/PromotionBadge';
 import { RemoteImage } from '@/components/marketplace/RemoteImage';
 import { formatLandArea } from '@/features/marketplace/format';
 import { formatDetailPrice } from '@/features/property-details/presentation';
 import { propertyHref } from '@/features/marketplace/routes';
-import type { MarketplaceProperty } from '@/types/marketplace';
+import { promotionPackageLabels, type MarketplaceProperty } from '@/types/marketplace';
 import { colors, fonts, tw } from '@/theme/tokens';
 
 export function SimilarPropertyCard({ property }: { property: MarketplaceProperty }) {
@@ -27,9 +28,11 @@ export function SimilarPropertyCard({ property }: { property: MarketplacePropert
         <View style={styles.purposeBadge}>
           <Text style={styles.purposeText}>FOR {property.purpose.toUpperCase()}</Text>
         </View>
+        <PromotionBadge promotion={property.activePromotionPackage} />
         <PropertySaveControl propertyId={property.id} title={property.title} style={styles.save} />
       </View>
       <View style={styles.body}>
+        {property.activePromotionPackage && <Text style={styles.factText}>{promotionPackageLabels[property.activePromotionPackage]}</Text>}
         <Text numberOfLines={1} style={styles.price}>
           {formatDetailPrice(property.price)}
           {property.purpose === 'Rent' ? <Text style={styles.rentSuffix}> / month</Text> : null}

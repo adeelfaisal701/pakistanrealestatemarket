@@ -3,6 +3,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
 import { CreateRequirementOfferDto } from './dto/create-requirement-offer.dto';
+import { CreateRequirementDto } from './dto/create-requirement.dto';
 import { RequirementsService } from './requirements.service';
 import { VerifiedAgentGuard } from './verified-agent.guard';
 
@@ -24,6 +25,22 @@ export class AgentRequirementsController {
   @Get('offers')
   getOffers(@CurrentUser('id') agentId: string) {
     return this.requirementsService.getAgentOffers(agentId);
+  }
+
+  @Post('own')
+  createOwnRequirement(
+    @CurrentUser('id') agentId: string,
+    @Body() dto: CreateRequirementDto,
+  ) {
+    return this.requirementsService.createRequirement(agentId, dto);
+  }
+
+  @Post('own/:id/publish')
+  publishOwnRequirement(
+    @CurrentUser('id') agentId: string,
+    @Param('id', ParseObjectIdPipe) id: string,
+  ) {
+    return this.requirementsService.setBuyerRequirementStatus(agentId, id, 'publish');
   }
 
   @Post(':id/offers')

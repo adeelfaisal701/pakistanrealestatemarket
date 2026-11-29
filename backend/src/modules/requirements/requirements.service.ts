@@ -1,3 +1,4 @@
+import { activeAdvertisementTimeFilter } from '../properties/property-availability';
 import {
   BadRequestException,
   ConflictException,
@@ -380,6 +381,7 @@ export class RequirementsService {
       .find({
         agentId: new Types.ObjectId(agentId),
         status: PropertyAdvertisementStatus.PUBLISHED,
+        ...activeAdvertisementTimeFilter(),
       })
       .select('propertyId')
       .lean()
@@ -828,6 +830,7 @@ export class RequirementsService {
       propertyId: new Types.ObjectId(propertyId),
       agentId: new Types.ObjectId(agentId),
       status: PropertyAdvertisementStatus.PUBLISHED,
+      ...activeAdvertisementTimeFilter(),
     }).select('_id').lean().exec();
     if (!advertisement) {
       throw new ForbiddenException('Offers can only use your published listings.');

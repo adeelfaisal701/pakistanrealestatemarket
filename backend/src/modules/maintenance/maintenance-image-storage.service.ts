@@ -57,7 +57,7 @@ export class MaintenanceImageStorageService {
     this.storageDirectory = isAbsolute(base) ? base : resolve(process.cwd(), base);
   }
 
-  async save(file: UploadedMaintenanceImage) {
+  async save(file: UploadedMaintenanceImage, scope: 'maintenance' | 'verification' = 'maintenance') {
     if (!file || !Buffer.isBuffer(file.buffer) || file.size !== file.buffer.length) {
       throw new BadRequestException('The uploaded image could not be read.');
     }
@@ -68,12 +68,13 @@ export class MaintenanceImageStorageService {
     if (!contentType || contentType !== file.mimetype) {
       throw new BadRequestException('Unsupported image. Upload a valid JPEG, PNG, or WebP image.');
     }
-    const sanitized = await this.sanitize(file.buffer, contentType);
+    const sanitized = await this.sanitize(file.buffer, contentType, scope === 'verification' ? 20_000_000 : undefined);
     const filename = `${randomUUID()}${MIME_EXTENSIONS[contentType]}`;
-    const filePath = join(this.storageDirectory, filename);
-    const temporaryPath = join(this.storageDirectory, `.${filename}.${randomUUID()}.tmp`);
+    const directory = this.directory(scope);
+    const filePath = join(directory, filename);
+    const temporaryPath = join(directory, `.${filename}.${randomUUID()}.tmp`);
     try {
-      await mkdir(this.storageDirectory, { recursive: true });
+      await mkdir(directory, { recursive: true });
       await writeFile(temporaryPath, sanitized, { flag: 'wx', mode: 0o640 });
       await rename(temporaryPath, filePath);
     } catch (error) {
@@ -87,8 +88,8 @@ export class MaintenanceImageStorageService {
     return { filename, contentType, size: sanitized.length };
   }
 
-  async read(filename: string) {
-    const filePath = this.resolveFilename(filename);
+  async read(filename: string, scope: 'maintenance' | 'verification' = 'maintenance') {
+    const filePath = this.resolveFilename(filename, scope);
     try {
       return { buffer: await readFile(filePath), contentType: this.contentTypeFor(filename) };
     } catch (error) {
@@ -100,17 +101,21 @@ export class MaintenanceImageStorageService {
   }
 
   /** Best-effort removal used only to roll back a failed upload transaction. */
-  async discard(filename: string): Promise<void> {
+  async discard(filename: string, scope: 'maintenance' | 'verification' = 'maintenance'): Promise<void> {
     try {
-      await unlink(this.resolveFilename(filename));
+      await unlink(this.resolveFilename(filename, scope));
     } catch {
       // ignore — rollback only
     }
   }
 
-  private resolveFilename(filename: string): string {
+  private directory(scope: 'maintenance' | 'verification') {
+    return scope === 'verification' ? join(this.storageDirectory, 'verification') : this.storageDirectory;
+  }
+
+  private resolveFilename(filename: string, scope: 'maintenance' | 'verification'): string {
     if (!FILENAME_PATTERN.test(filename)) throw new NotFoundException('Image not found.');
-    return resolve(this.storageDirectory, filename);
+    return resolve(this.directory(scope), filename);
   }
 
   private contentTypeFor(filename: string): string {
@@ -140,13 +145,14 @@ export class MaintenanceImageStorageService {
     return undefined;
   }
 
-  private async sanitize(buffer: Buffer, contentType: string): Promise<Buffer> {
+  private async sanitize(buffer: Buffer, contentType: string, limitInputPixels?: number): Promise<Buffer> {
     try {
-      const metadata = await sharp(buffer, { failOn: 'error' }).metadata();
+      const options = { failOn: 'error', ...(limitInputPixels ? { limitInputPixels } : {}) };
+      const metadata = await sharp(buffer, options).metadata();
       if (metadata.format !== contentType.slice('image/'.length)) {
         throw new BadRequestException('The uploaded image is invalid or unsupported.');
       }
-      const image = sharp(buffer, { failOn: 'error' })
+      const image = sharp(buffer, options)
         .rotate()
         .resize({ width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true });
       if (contentType === 'image/jpeg') return await image.jpeg({ quality: 85 }).toBuffer();

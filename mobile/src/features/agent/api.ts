@@ -40,6 +40,7 @@ export const agentApi = {
   ads: (s: AbortSignal) => get<Advertisement[]>('/properties/agent/my-ads', s),
   adStatus: (id: string, status: string, s: AbortSignal) => write('put', `/properties/advertisements/${pathId(id)}/status`, { status }, s),
   upload: (id: string, file: LocalImage, s: AbortSignal) => multipart<{ images: string[]; uploaded: string[] }>('post', `/properties/${pathId(id)}/images`, {}, { images: [file] }, s),
+  aiDraft: (facts: Record<string, unknown>, images: LocalImage[], s: AbortSignal) => multipart<{ status: string; suggestions: { title?: string; description?: string; tags?: string[] } | null }>('post', '/listing-ai/drafts', { facts: JSON.stringify(facts), client: 'mobile' }, { images }, s),
   order: (id: string, images: string[], s: AbortSignal) => write('put', `/properties/${pathId(id)}/images/order`, { images }, s),
   removeImage: (id: string, url: string, s: AbortSignal) => {
     if (!/^https?:\/\//i.test(url)) throw new Error('This server image URL cannot be removed with the current API. The image has been preserved.');

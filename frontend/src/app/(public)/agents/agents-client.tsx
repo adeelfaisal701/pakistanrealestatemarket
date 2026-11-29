@@ -1,5 +1,7 @@
 "use client";
 
+import { marketplaceLabel } from '@/lib/marketplace-label';
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -234,7 +236,7 @@ export default function AgentsDirectoryPage() {
                         {agent.avatarUrl ? (
                           <img
                             src={agent.avatarUrl}
-                            alt={`${agent.name}${agent.agencyName ? `, ${agent.agencyName}` : ""} — real estate agent${agent.city ? ` in ${agent.city}` : ""}`}
+                            alt={`${agent.name}${agent.agencyName ? `, ${marketplaceLabel(agent.agencyName)}` : ""} — real estate agent${agent.city ? ` in ${agent.city}` : ""}`}
                             className="h-full w-full object-cover"
                             loading="lazy"
                           />
@@ -265,10 +267,10 @@ export default function AgentsDirectoryPage() {
                       <Link
                         href={agencyPath(agent.agencyName)}
                         className="mt-1 flex w-full items-center justify-center gap-1 text-xs font-medium text-slate-500 hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-300"
-                        title={agent.agencyName}
+                        title={marketplaceLabel(agent.agencyName)}
                       >
                         <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                        <span className="truncate">{agent.agencyName}</span>
+                        <span className="truncate">{marketplaceLabel(agent.agencyName)}</span>
                       </Link>
                     )}
 

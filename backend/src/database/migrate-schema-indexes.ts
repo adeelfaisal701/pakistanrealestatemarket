@@ -1,3 +1,6 @@
+import { CreditTransaction, CreditTransactionSchema, CreditWallet, CreditWalletSchema, ListingPackageSettings, ListingPackageSettingsSchema } from '../modules/promotions/schemas/listing-credit.schema';
+import { VerificationRequest, VerificationRequestSchema } from '../modules/verification/verification.schema';
+import { PropertyAvailabilityEvent, PropertyAvailabilityEventSchema } from '../modules/properties/schemas/property-availability-event.schema';
 import mongoose = require('mongoose');
 import {
   SCHEMA_INDEX_MIGRATION_VERSION,
@@ -65,6 +68,11 @@ export const APPROVED_INDEX_SCHEMAS = [
   { modelName: PropertyConversation.name, schema: PropertyConversationSchema, purpose: 'visitor/property conversation uniqueness and agent/buyer inbox queries' },
   { modelName: PropertyMessage.name, schema: PropertyMessageSchema, purpose: 'conversation timelines, read-state filtering, and idempotent message writes' },
   { modelName: VisitorChatSession.name, schema: VisitorChatSessionSchema, purpose: 'visitor token lookup, property scoping, and session expiry' },
+  { modelName: CreditWallet.name, schema: CreditWalletSchema, purpose: 'one promotion credit wallet per account' },
+  { modelName: CreditTransaction.name, schema: CreditTransactionSchema, purpose: 'idempotent immutable credit ledger and account history' },
+  { modelName: ListingPackageSettings.name, schema: ListingPackageSettingsSchema, purpose: 'one price configuration per listing package' },
+  { modelName: VerificationRequest.name, schema: VerificationRequestSchema, purpose: 'one verification per subject and indexed admin review queues' },
+  { modelName: PropertyAvailabilityEvent.name, schema: PropertyAvailabilityEventSchema, purpose: 'listing history and idempotent lifecycle events' },
   { modelName: PropertyAdvertisement.name, schema: PropertyAdvertisementSchema, purpose: 'one advertisement per property and agent/status listing queries' },
   { modelName: PropertyAnalyticsDeduplication.name, schema: PropertyAnalyticsDeduplicationSchema, purpose: 'analytics deduplication and TTL cleanup' },
   { modelName: PropertyAnalyticsEvent.name, schema: PropertyAnalyticsEventSchema, purpose: 'agent/property/advertisement analytics queries and event deduplication' },

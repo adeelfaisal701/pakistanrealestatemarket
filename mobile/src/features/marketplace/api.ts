@@ -27,6 +27,7 @@ function normalizeAgency(value: unknown): PublicAgency | undefined {
   return {
     ...agency,
     name: agency.name,
+    isVerified: agency.isVerified === true,
     agentCount: typeof agency.agentCount === 'number' ? agency.agentCount : 0,
     locations: Array.isArray(agency.locations) ? agency.locations.filter((item): item is string => typeof item === 'string') : [],
     officeAddresses: Array.isArray(agency.officeAddresses) ? agency.officeAddresses.filter((item): item is string => typeof item === 'string') : [],
@@ -114,6 +115,7 @@ export interface PublicAgent {
 
 export interface PublicAgency {
   name: string;
+  isVerified?: boolean;
   agentCount: number;
   locations: string[];
   officeAddresses?: string[];

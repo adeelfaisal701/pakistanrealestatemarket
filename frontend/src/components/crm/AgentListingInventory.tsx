@@ -42,6 +42,8 @@ type AdvertisementStatus =
 
 type SortOrder = "newest" | "oldest" | "price-low" | "price-high";
 
+import { ListingAvailability, type ListingAvailabilitySummary } from "./ListingAvailability";
+
 interface ApiProperty {
   _id: string;
   title: string;
@@ -57,6 +59,10 @@ interface ApiProperty {
   advertisementId?: string | null;
   advertisementStatus?: AdvertisementStatus | null;
   advertisementNotes?: string | null;
+  availability?: ListingAvailabilitySummary | null;
+  adminHidden?: boolean;
+  adminRemoved?: boolean;
+  adminFlagged?: boolean;
   agentArchived?: boolean;
   createdAt: string;
 }
@@ -173,6 +179,7 @@ export default function AgentListingInventory({ onShowAdvertisement }: { onShowA
   const [propertyTypeFilter, setPropertyTypeFilter] = useState("all");
   const [purposeFilter, setPurposeFilter] = useState("all");
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+  const [creationOpen, setCreationOpen] = useState(false);
 
   async function copyListingLink(listing: ApiProperty) {
     setActionError("");
@@ -382,15 +389,36 @@ export default function AgentListingInventory({ onShowAdvertisement }: { onShowA
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
               Refresh
             </button>
-            <Link
-              href="/agent/add-property"
+            <button
+              type="button"
+              onClick={() => setCreationOpen(true)}
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-lg shadow-emerald-950/25 transition-colors hover:bg-emerald-500 max-lg:min-w-0 max-lg:flex-1 max-lg:px-3"
             >
               <Plus className="h-4 w-4" />
               Add Listing
-            </Link>
+            </button>
           </div>
         </header>
+
+        {creationOpen && (
+          <div role="dialog" aria-modal="true" aria-labelledby="listing-creation-title" className="fixed inset-0 z-50 flex items-end bg-slate-950/55 p-4 sm:items-center sm:justify-center" onClick={() => setCreationOpen(false)}>
+            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#0d1828]" onClick={(event) => event.stopPropagation()}>
+              <h2 id="listing-creation-title" className="text-lg font-bold text-slate-900 dark:text-white">Create a listing</h2>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Choose how you would like to start. You can review and edit before saving.</p>
+              <div className="mt-5 grid gap-3">
+                <Link href="/agent/add-property?mode=ai" className="rounded-xl border border-violet-200 bg-violet-50 p-4 text-left transition hover:border-violet-400 dark:border-violet-500/30 dark:bg-violet-500/10">
+                  <span className="block font-semibold text-violet-800 dark:text-violet-200">Create Listing with AI</span>
+                  <span className="mt-1 block text-xs text-violet-700 dark:text-violet-300">Get editable title and description suggestions from your photos.</span>
+                </Link>
+                <Link href="/agent/add-property" className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-emerald-400 dark:border-slate-700">
+                  <span className="block font-semibold text-slate-900 dark:text-white">Create Listing Manually</span>
+                  <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Use the existing listing form without AI assistance.</span>
+                </Link>
+              </div>
+              <button type="button" onClick={() => setCreationOpen(false)} className="mt-4 min-h-10 text-sm font-semibold text-slate-600 dark:text-slate-300">Cancel</button>
+            </div>
+          </div>
+        )}
 
         {actionError && (
           <p
@@ -541,13 +569,14 @@ export default function AgentListingInventory({ onShowAdvertisement }: { onShowA
                 Add a property to manage its details, availability and advertising workflow.
               </p>
             </div>
-            <Link
-              href="/agent/add-property"
+            <button
+              type="button"
+              onClick={() => setCreationOpen(true)}
               className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-500"
             >
               <Plus className="h-4 w-4" />
               Add your first listing
-            </Link>
+            </button>
           </div>
         ) : visibleListings.length === 0 ? (
           <div className={`${PANEL} flex flex-col items-center gap-3 px-5 py-12 text-center`}>
@@ -683,6 +712,17 @@ export default function AgentListingInventory({ onShowAdvertisement }: { onShowA
                         )}
                       </div>
 
+                      <ListingAvailability
+                        propertyId={listing._id}
+                        availability={listing.availability}
+                        onChange={(availability, renewed) => setListings((current) => current.map((item) =>
+                          item._id === listing._id ? {
+                            ...item, availability,
+                            ...(renewed ? { status: "published", advertisementStatus: "published" } : {}),
+                          } : item,
+                        ))}
+                        canManage={!listing.agentArchived && !listing.adminHidden && !listing.adminRemoved && !listing.adminFlagged && inventoryStatus === "available"}
+                      />
                       <label className="block">
                         <span className="mb-1.5 block text-xs font-medium text-slate-400 max-lg:text-[11px] max-lg:font-semibold max-lg:uppercase max-lg:tracking-wide max-md:text-slate-600">
                           Update availability

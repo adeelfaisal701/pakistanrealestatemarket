@@ -13,6 +13,7 @@ export interface PublicAgent {
 
 export interface PublicAgency {
   name: string;
+  isVerified?: boolean;
   agentCount: number;
   locations: string[];
   officeAddresses?: string[];
@@ -22,7 +23,6 @@ export interface PublicAgency {
 
 export interface PublicAgencyProfile extends PublicAgency {
   agents: PublicAgent[];
-  isVerified?: boolean;
   description?: string;
   agencyType?: string;
   officeAddress?: string;

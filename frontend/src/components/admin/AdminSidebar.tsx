@@ -44,6 +44,12 @@ const navigation = [
     description: "Verify local brokers",
   },
   {
+    name: "Verification Requests",
+    href: "/admin/verification",
+    icon: ShieldCheck,
+    description: "Review agent and agency documents",
+  },
+  {
     name: "Buyer Accounts",
     href: "/admin/buyers",
     icon: Users,
@@ -84,6 +90,12 @@ const navigation = [
     href: "/admin/advertisements",
     icon: Megaphone,
     description: "Publish, pause or remove ads",
+  },
+  {
+    name: "Promotion Credits",
+    href: "/admin/promotion-credits",
+    icon: Megaphone,
+    description: "Manage credit balances and listing packages",
   },
   {
     name: "Sponsored Campaigns",

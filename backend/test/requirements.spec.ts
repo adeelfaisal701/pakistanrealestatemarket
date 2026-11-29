@@ -14,6 +14,8 @@ import { IS_PUBLIC_KEY } from '../src/common/decorators/public.decorator';
 import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard';
 import { BuyerNotificationType } from '../src/modules/buyer/schemas/buyer-notification.schema';
 import { RequirementsService } from '../src/modules/requirements/requirements.service';
+import { AgentRequirementsController } from '../src/modules/requirements/agent-requirements.controller';
+import { CreateRequirementDto } from '../src/modules/requirements/dto/create-requirement.dto';
 import { MarketplaceRequirementsController, MarketplaceRequirementsQueryDto } from '../src/modules/requirements/marketplace-requirements.controller';
 import { VerifiedAgentGuard } from '../src/modules/requirements/verified-agent.guard';
 import { ClientRequirementStatus } from '../src/modules/requirements/schemas/client-requirement.schema';
@@ -23,6 +25,22 @@ import {
   UserAccountStatus,
   UserRole,
 } from '../src/modules/users/schemas/user.schema';
+
+test('agent requirement submission uses verified-agent guards and the authenticated account as owner', async () => {
+  assert.deepEqual(Reflect.getMetadata(GUARDS_METADATA, AgentRequirementsController), [JwtAuthGuard, VerifiedAgentGuard]);
+  const agentId = new Types.ObjectId().toHexString();
+  const requirementId = new Types.ObjectId().toHexString();
+  const dto = new CreateRequirementDto();
+  const calls: unknown[][] = [];
+  const controller = new AgentRequirementsController({
+    createRequirement: async (...args: unknown[]) => { calls.push(args); },
+    setBuyerRequirementStatus: async (...args: unknown[]) => { calls.push(args); },
+  } as unknown as RequirementsService);
+
+  await controller.createOwnRequirement(agentId, dto);
+  await controller.publishOwnRequirement(agentId, requirementId);
+  assert.deepEqual(calls, [[agentId, dto], [agentId, requirementId, 'publish']]);
+});
 
 function query<T>(value: T) {
   const result: Record<string, unknown> = {

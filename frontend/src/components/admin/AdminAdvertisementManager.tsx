@@ -1,4 +1,5 @@
 "use client";
+import { marketplaceLabel } from '@/lib/marketplace-label';
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -207,7 +208,7 @@ export function AdminAdvertisementManager() {
                     {item.property?.location && ` · ${[item.property.location.area, item.property.location.city].filter(Boolean).join(", ")}`}
                   </p>
                   <p className="text-xs text-slate-400">
-                    Agent: {item.agent?.name ?? "Unavailable"}{item.agent?.agencyName ? ` · ${item.agent.agencyName}` : ""}
+                    Agent: {item.agent?.name ?? "Unavailable"}{item.agent?.agencyName ? ` · ${marketplaceLabel(item.agent.agencyName)}` : ""}
                   </p>
                   <p className="text-xs text-slate-500">
                     Submitted {item.submittedAt ? new Date(item.submittedAt).toLocaleString() : "date unavailable"}

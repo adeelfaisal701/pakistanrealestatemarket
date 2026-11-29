@@ -177,7 +177,7 @@ test('migration history versions are independently tracked', async () => {
 });
 
 test('migration allowlist covers audited indexed schemas and declared TTL definitions', () => {
-  assert.equal(APPROVED_INDEX_SCHEMAS.length, 32);
+  assert.equal(APPROVED_INDEX_SCHEMAS.length, 37);
   for (const modelName of ['RateLimitBucket', 'MaintenanceRequest', 'TechnicianProfile', 'UserNotification', 'PushInstallation', 'PushDelivery', 'PromoCampaign', 'PromoDailyStat', 'PromoEventDedup', 'PromoSettings']) {
     assert.ok(
       APPROVED_INDEX_SCHEMAS.some((entry) => entry.modelName === modelName),
@@ -189,6 +189,11 @@ test('migration allowlist covers audited indexed schemas and declared TTL defini
     assert.ok(entry.schema.indexes().length > 0, `${entry.modelName} needs declared indexes`);
   }
   for (const [name, expected] of [
+    ['CreditWallet', { kind: 1, accountId: 1 }],
+    ['CreditTransaction', { actorId: 1, key: 1 }],
+    ['ListingPackageSettings', { package: 1 }],
+    ['VerificationRequest', { kind: 1, subjectId: 1 }],
+    ['PropertyAvailabilityEvent', { advertisementId: 1, dedupeKey: 1 }],
     ['RequirementConversation', { requirementId: 1, initiatorId: 1 }],
     ['RequirementMessage', { conversationId: 1, senderId: 1, requestId: 1 }],
   ] as const) {

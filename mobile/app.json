@@ -85,7 +85,6 @@
           "web": true
         }
       },
-      "mobileTestProfile": "mobile-test-phone",
       "nativePushEnabled": true,
       "eas": {
         "projectId": "f3f74041-4bab-48ac-b06b-b8ca8ec93bfe"

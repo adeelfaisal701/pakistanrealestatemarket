@@ -23,6 +23,8 @@ type AdvertisementStatus =
   | "paused"
   | "ended";
 
+import { ListingAvailability, type ListingAvailabilitySummary } from "@/components/crm/ListingAvailability";
+
 interface AgentAdvertisement {
   id: string;
   propertyId: string;
@@ -30,7 +32,13 @@ interface AgentAdvertisement {
   submittedAt: string;
   approvedAt?: string;
   moderationNotes?: string;
+  availability?: ListingAvailabilitySummary | null;
   property: {
+    inventoryStatus?: string;
+    agentArchived?: boolean;
+    adminHidden?: boolean;
+    adminRemoved?: boolean;
+    adminFlagged?: boolean;
     title: string;
     location: { area: string; city: string };
     price: number;
@@ -276,9 +284,15 @@ function AgentAdvertisements({ onShowInventory }: { onShowInventory: () => void 
                       Submitted {new Date(ad.submittedAt).toLocaleDateString()}
                       {ad.approvedAt ? ` · Approved ${new Date(ad.approvedAt).toLocaleDateString()}` : ""}
                     </p>
+                    <ListingAvailability propertyId={ad.propertyId} availability={ad.availability}
+                      onChange={(availability, renewed) => setAds((current) => current.map((item) =>
+                        item.id === ad.id ? { ...item, availability, status: renewed ? "published" : item.status } : item,
+                      ))}
+                      canManage={ad.property?.inventoryStatus === "available" && !ad.property.agentArchived && !ad.property.adminHidden && !ad.property.adminRemoved && !ad.property.adminFlagged} />
                     {ad.status === "rejected" && ad.moderationNotes && (
                       <p className="mt-1 text-sm text-red-300 max-md:text-red-700">Review reason: {ad.moderationNotes}</p>
                     )}
+                    <Link className="inline-block py-2 text-xs underline" href={"/agent/promotion-credits?advertisementId=" + encodeURIComponent(ad.id)}>Promotion details</Link>
                     <div className="mt-2"><AdMetricsLine metrics={stats} /></div>
                   </div>
                   <div className="flex flex-wrap gap-2 sm:w-40 sm:flex-col max-md:col-span-2 max-md:flex-nowrap max-md:gap-1 max-md:border-t max-md:border-[#E2E8F0] max-md:pt-2">
@@ -295,7 +309,7 @@ function AgentAdvertisements({ onShowInventory }: { onShowInventory: () => void 
                         <Pause className="h-4 w-4 shrink-0 max-md:h-3 max-md:w-3 min-[360px]:max-md:h-3.5 min-[360px]:max-md:w-3.5" /> Pause
                       </button>
                     )}
-                    {ad.status === "paused" && (
+                    {ad.status === "paused" && !ad.availability?.expired && (
                       <button
                         type="button"
                         disabled={updatingId === ad.id}

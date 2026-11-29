@@ -5,6 +5,7 @@ import { join } from 'path';
 import configuration from './config/configuration';
 import { getDatabaseConfig } from './config/database.config';
 import { AuthModule } from './modules/auth/auth.module';
+import { VerificationModule } from './modules/verification/verification.module';
 import { UsersModule } from './modules/users/users.module';
 import { PropertiesModule } from './modules/properties/properties.module';
 import { CrmModule } from './modules/crm/crm.module';
@@ -18,6 +19,7 @@ import { ProjectsModule } from './modules/projects/projects.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { PromotionsModule } from './modules/promotions/promotions.module';
+import { ListingAiModule } from './modules/listing-ai/listing-ai.module';
 
 const developmentAnalyticsMode =
   process.env.NODE_ENV === 'development' &&
@@ -41,6 +43,7 @@ const developmentAnalyticsMode =
           HealthModule,
           AuthModule,
           UsersModule,
+          VerificationModule,
           AgenciesModule,
           ProjectsModule,
           PropertiesModule,
@@ -51,6 +54,7 @@ const developmentAnalyticsMode =
           NotificationsModule,
           MaintenanceModule,
           PromotionsModule,
+          ListingAiModule,
         ]),
   ],
 })
